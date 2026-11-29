@@ -1,13 +1,22 @@
 // Game state and per-frame updates (Member 4).
 // No DOM access here, so everything in this file can be tested with node --test.
 //
-// Combine room layout, player, and seasonal combat modules.
+// Wires together the four members' code: rooms (#3), chaser + boss (#2),
+// items (#3), and the game loop (#4). Seasonal combat (season-combat.js)
+// provides the per-season enemies and bosses.
+// Music: each room has its own track (music.js, 8 tracks). loadRoom plays
+// the room's track; M toggles sound on/off (main.js).
+// Rooms: 8 total — one mob zone + one boss room per season (4 seasons).
+// The winter boss room is the last room and the finale. The final boss
+// (the Season Tree, PR #29) has no room.
+// The shooter enemy (#28) is not wired into the game loop yet.
 import { createPlayer, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
 import { enemyContact } from './enemy.js';
 import { createRoomBoss, createRoomEnemy, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
+import { playMusic } from './music.js';
 
 export const WIDTH = 960;
 export const HEIGHT = 540;
@@ -43,6 +52,7 @@ export class Game {
   loadRoom(index) {
     const layout = ROOM_LAYOUTS[index];
     this.roomIndex = index;
+    playMusic(layout.musicId);
     this.blocks = roomBlocks(index);
     this.player.x = layout.spawn.x;
     this.player.y = layout.spawn.y;

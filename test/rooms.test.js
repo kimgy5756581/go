@@ -30,8 +30,13 @@ test('방 목록: 계절마다 잡몹존 1개 + 보스방 1개씩 4계절(8개).
   const spring = ROOM_LAYOUTS[0];
   assert.equal(spring.name, 'Garden in Bloom');
   assert.equal(spring.season, 'spring');
-  assert.equal(spring.musicId, 'spring');
+  assert.equal(spring.musicId, 'spring-mob');
   assert.equal(spring.enemyCount, 9);
+  // 방마다 곡 1개씩: 잡몹존은 계절 곡, 보스방은 같은 계절의 보스 곡.
+  assert.deepEqual(
+    ROOM_LAYOUTS.map((l) => l.musicId),
+    ['spring-mob', 'spring-boss', 'summer-mob', 'summer-boss', 'autumn-mob', 'autumn-boss', 'winter-mob', 'winter-boss'],
+  );
   // 잡몹존 적 수: 봄 9, 여름 11, 가을 13, 겨울 15. 보스방 4곳은 적이 없다.
   assert.deepEqual([0, 2, 4, 6].map((i) => ROOM_LAYOUTS[i].enemyCount), [9, 11, 13, 15]);
   assert.deepEqual([1, 3, 5, 7].map((i) => ROOM_LAYOUTS[i].enemyCount), [0, 0, 0, 0]);
