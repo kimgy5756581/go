@@ -25,6 +25,17 @@ function insidePlayArea(rect) {
   );
 }
 
+// 그리기 기록용 가짜 캔버스. [색, x, y, w, h]를 순서대로 모은다.
+function recordDraw(roomIndex, seconds, game = {}) {
+  const rects = [];
+  const ctx = {
+    fillStyle: '',
+    fillRect(x, y, w, h) { rects.push([this.fillStyle, x, y, w, h]); },
+  };
+  drawRoom(ctx, { roomIndex, cleared: false, logsFound: [], ...game }, seconds);
+  return rects;
+}
+
 test('방 목록: 계절마다 잡몹존 1개 + 보스방 1개씩 4계절(8개). 겨울 보스방이 마지막', () => {
   assert.equal(ROOM_LAYOUTS.length, 8);
   const spring = ROOM_LAYOUTS[0];
@@ -154,4 +165,41 @@ test('drawRoom: 먹은 아이템은 안 그리고, 안 먹은 아이템만 그�
   // 먹은 파워 셀(480, 430) 자리에는 아무것도 그려지지 않는다.
   assert.ok(!rects.some(([x, y]) => x === 474 && y === 424),
     'taken item still drawn');
+});
+
+test('픽셀 방: 개울·둥근 연못·얼음 연못·벚꽃나무 블록이 있다 (pond 종류는 없음)', () => {
+  const kinds = (i) => roomBlocks(i).map((b) => b.kind);
+  const stream = roomBlocks(0).find((b) => b.kind === 'stream');
+  assert.ok(stream, 'room 0: no stream');
+  assert.deepEqual([stream.x, stream.y, stream.w, stream.h], [380, 240, 200, 64]);
+  assert.ok(kinds(2).includes('pool'), 'room 2: no round pond');
+  assert.ok(kinds(6).includes('frozen'), 'room 6: no frozen pond');
+  const tree = roomBlocks(1).find((b) => b.kind === 'tree');
+  assert.ok(tree, 'room 1: no cherry tree');
+  assert.deepEqual([tree.x, tree.y, tree.w, tree.h], [410, 205, 140, 130]);
+  for (let i = 0; i < ROOM_LAYOUTS.length; i++) {
+    assert.ok(!kinds(i).includes('pond'), `room ${i}: pond kind remains`);
+  }
+});
+
+test('drawRoom: 같은 방은 매번 똑같이 그린다 (결정적)', () => {
+  for (let i = 0; i < ROOM_LAYOUTS.length; i++) {
+    const a = recordDraw(i, 0);
+    const b = recordDraw(i, 0);
+    assert.deepEqual(a, b, `room ${i}: drawRoom not deterministic`);
+  }
+});
+
+test('drawRoom: 봄 바닥은 밝은 연두색이고, 개울 물과 벚꽃나무 줄기가 그려진다', () => {
+  const room0 = recordDraw(0, 0);
+  // 첫 번째 rect가 바닥 전체.
+  assert.deepEqual(room0[0].slice(1), [0, 0, 960, 540]);
+  assert.equal(room0[0][0], '#8ec07a');
+  // 개울 물 색이 개울 블록 안에 그려진다.
+  assert.ok(room0.some(([c, x, y]) => c === '#5fa8bd' && x >= 380 && x < 580 && y >= 240 && y < 304),
+    'stream water not drawn');
+  const room1 = recordDraw(1, 0);
+  // 벚꽃나무 줄기 색이 나무 블록 안에 그려진다.
+  assert.ok(room1.some(([c, x, y]) => c === '#6b4a2a' && x >= 410 && x < 550 && y >= 205 && y < 335),
+    'cherry tree trunk not drawn');
 });

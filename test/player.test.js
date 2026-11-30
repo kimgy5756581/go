@@ -8,20 +8,22 @@ function input(keys, firing = false) {
   return { keys: new Set(keys), firing, aim: { x: 0, y: 0 } };
 }
 
-test('updatePlayer: 장애물을 통과하지 않는다 — 연못 앞에서 멈춘다', () => {
+test('updatePlayer: 장애물을 통과하지 않는다 — 개울 앞에서 멈춘다', () => {
   const blocks = roomBlocks(0);
   const player = createPlayer();
-  // 연못 [430, 220, 100, 100] 왼쪽에서 오른쪽으로 걷는다. y=270은 연못 가운데 높이.
-  player.x = 400;
-  player.y = 270;
+  // 개울 [380, 240, 200, 64] 위쪽에서 아래로 걷는다.
+  // x=480은 개울 가운데라 모서리가 아니라 평평한 위쪽 경계에 닿는다.
+  // 왼쪽에서 접근하면 개울 모서리(380, 240)에 스쳐 resolveCircle이 경계에 걸린다.
+  player.x = 480;
+  player.y = 150;
   for (let i = 0; i < 120; i++) {
-    updatePlayer(player, input(['KeyD']), blocks, 1 / 60);
+    updatePlayer(player, input(['KeyS']), blocks, 1 / 60);
     assert.equal(blocked(player.x, player.y, player.r, blocks), false,
       `player entered a block at (${player.x}, ${player.y})`);
   }
-  // 연못 왼쪽 경계(430)에서 반지름만큼 멈춘다.
-  assert.ok(player.x <= 430 - player.r + 0.001, `player.x = ${player.x}`);
-  assert.ok(player.x > 400, 'player did not move');
+  // 개울 위쪽 경계(240)에서 반지름만큼 멈춘다.
+  assert.ok(player.y <= 240 - player.r + 0.001, `player.y = ${player.y}`);
+  assert.ok(player.y > 150, 'player did not move');
 });
 
 test('updatePlayer: 벽을 따라 미끄러진다 — 세로 벽에 붙어 아래로 계속 간다', () => {
