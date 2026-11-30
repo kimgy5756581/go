@@ -3,6 +3,11 @@
 // 방 데이터 모양은 3번이 정한다(2.4절). 계약의 기본 4개 필드(name, season, blocks, musicId)에
 // exit / spawn / log / itemSpots / enemyCount / boss를 더했다. game.js는 이 모양만 읽는다.
 // blocks는 [x, y, w, h, kind?] — kind가 없으면 계절 기본 장애물 색상을 쓴다.
+//
+// 그리기 방식: 픽셀 아트(4px 셀). 바닥·장애물·나무·개울은 방마다 고정된 시드로
+// 결정적으로 그린다. 브라우저에서는 방이 바뀔 때만 정적 레이어를 한 번 그려서
+// 오프스크린 캔버스에 넣어 두고 매 프레임 붙여넣는다(60fps에서 6천 개 셀을
+// 매번 그리는 걸 피하기 위해). 테스트 환경(document 없음)에서는 매번 직접 그린다.
 
 // 화면 960x540. 플레이 영역(벽 안쪽): x 40~920, y 48~492.
 export const PLAY_AREA = { x: 40, y: 48, w: 880, h: 444 };
@@ -31,16 +36,16 @@ export const ROOM_LAYOUTS = [
       { id: 'repair-kit', x: 480, y: 110 },
       { id: 'power-cell', x: 480, y: 430 },
     ],
-    // 수제 맵. [x, y, w, h, kind?] — 꽃밭 4곳 + 가운데 연못 + 낮은 화단 2곳.
+    // 수제 맵. [x, y, w, h, kind?] — 풀숲 부쉬 4곳 + 가운데 개울 + 낮은 부쉬 2곳.
     // 왼쪽 세로 길(x 40~170)은 입구에서 시작하는 통로라 비워 둔다.
     blocks: [
-      [180, 90, 140, 60, 'flower'], // 왼쪽 위 꽃밭
-      [640, 90, 140, 60, 'flower'], // 오른쪽 위 꽃밭
-      [430, 220, 100, 100, 'pond'], // 가운데 연못
-      [180, 390, 140, 60, 'flower'], // 왼쪽 아래 울타리
-      [640, 390, 140, 60, 'flower'], // 오른쪽 아래 울타리
-      [340, 250, 40, 40, 'flower'], // 낮은 화단(왼쪽 엄폐물)
-      [580, 250, 40, 40, 'flower'], // 낮은 화단(오른쪽 엄폐물)
+      [180, 90, 140, 60, 'flower'], // 왼쪽 위 부쉬
+      [640, 90, 140, 60, 'flower'], // 오른쪽 위 부쉬
+      [380, 240, 200, 64, 'stream'], // 가운데 개울(구불구불한 물길)
+      [180, 390, 140, 60, 'flower'], // 왼쪽 아래 부쉬
+      [640, 390, 140, 60, 'flower'], // 오른쪽 아래 부쉬
+      [340, 250, 40, 40, 'flower'], // 낮은 부쉬(왼쪽 엄폐물)
+      [580, 250, 40, 40, 'flower'], // 낮은 부쉬(오른쪽 엄폐물)
     ],
   },
   {
@@ -53,14 +58,16 @@ export const ROOM_LAYOUTS = [
     exit: { x: 884, y: 230, w: 36, h: 80 },
     log: null,
     itemSpots: [],
-    // 보스 결투장. 네 모서리 꽃밭 + 가운데 엄폐물 2개. 보스 출현 자리(740, 270) 주변은 비워 둔다.
+    // 보스 결투장. 네 모서리 부쉬 + 가운데 엄폐물 2개 + 가운데 벚꽃나무.
+    // 보스 출현 자리(740, 270) 주변은 비워 둔다. 나무는 결투장 한복판 엄폐물이다.
     blocks: [
-      [180, 90, 140, 60, 'flower'], // 왼쪽 위 꽃밭
-      [640, 90, 140, 60, 'flower'], // 오른쪽 위 꽃밭
-      [180, 390, 140, 60, 'flower'], // 왼쪽 아래 꽃밭
-      [640, 390, 140, 60, 'flower'], // 오른쪽 아래 꽃밭
+      [180, 90, 140, 60, 'flower'], // 왼쪽 위 부쉬
+      [640, 90, 140, 60, 'flower'], // 오른쪽 위 부쉬
+      [180, 390, 140, 60, 'flower'], // 왼쪽 아래 부쉬
+      [640, 390, 140, 60, 'flower'], // 오른쪽 아래 부쉬
       [340, 250, 40, 40, 'flower'], // 왼쪽 엄폐물
       [580, 250, 40, 40, 'flower'], // 오른쪽 엄폐물
+      [410, 205, 140, 130, 'tree'], // 가운데 벚꽃나무(가지까지 있는 큰 나무)
     ],
   },
   {
@@ -77,12 +84,12 @@ export const ROOM_LAYOUTS = [
       { id: 'rapid-core', x: 480, y: 160 },
       { id: 'repair-kit', x: 480, y: 350 },
     ],
-    // 물빛 온실. 위·아래 긴 수로 + 가운데 분수 + 화분 2개.
-    // 가운데 띠(y 130~410에서 분수 제외)가 이동 통로다.
+    // 물빛 온실. 위·아래 긴 수로 + 가운데 둥근 연못 + 화분 2개.
+    // 가운데 띠(y 130~410에서 연못 제외)가 이동 통로다.
     blocks: [
       [180, 90, 600, 40, 'water'], // 위 수로
       [180, 410, 600, 40, 'water'], // 아래 수로
-      [430, 220, 100, 100, 'pond'], // 가운데 분수
+      [430, 220, 100, 100, 'pool'], // 가운데 둥근 연못
       [250, 250, 50, 50, 'planter'], // 왼쪽 화분
       [660, 250, 50, 50, 'planter'], // 오른쪽 화분
     ],
@@ -163,13 +170,13 @@ export const ROOM_LAYOUTS = [
       { id: 'rapid-core', x: 480, y: 110 },
       { id: 'power-cell', x: 480, y: 430 },
     ],
-    // 얼어붙은 안뜰. 얼음 기둥 4개 + 가운데 얼음 연못 + 눈더미 2개.
+    // 얼어붙은 안뜰. 얼음 기둥 4개 + 가운데 얼어붙은 연못 + 눈더미 2개.
     blocks: [
       [250, 120, 50, 50, 'ice'], // 왼쪽 위 얼음 기둥
       [650, 120, 50, 50, 'ice'], // 오른쪽 위 얼음 기둥
       [250, 370, 50, 50, 'ice'], // 왼쪽 아래 얼음 기둥
       [650, 370, 50, 50, 'ice'], // 오른쪽 아래 얼음 기둥
-      [410, 220, 140, 100, 'pond'], // 가운데 얼음 연못
+      [410, 220, 140, 100, 'frozen'], // 가운데 얼어붙은 연못
       [350, 90, 60, 40, 'ice'], // 위 눈더미
       [550, 410, 60, 40, 'ice'], // 아래 눈더미
     ],
@@ -237,36 +244,13 @@ export function spawnPosition(random, player, blocks) {
   return best;
 }
 
-// 계절별 색상. [채움색, 장식 점 색]. 보스방은 같은 계절을 어둡게 쓴다.
+// 계절별 바닥 색. 보스방은 같은 계절을 어둡게 쓴다.
+// 봄은 밝은 연두색(짙은 초록은 여름 같아 보여서 바꿈).
 const SEASON_STYLE = {
-  spring: {
-    floor: '#2e4d2f', bossFloor: '#243d26',
-    block: { flower: ['#3a6b35', '#e8a2c0'], pond: ['#3d7a8c', '#7fc4d6'] },
-    defaultBlock: ['#3a6b35', '#e8a2c0'],
-  },
-  summer: {
-    floor: '#27604c', bossFloor: '#1f4c3d',
-    block: {
-      water: ['#2e7f8f', '#a8e0ea'],
-      pond: ['#3d7a8c', '#7fc4d6'],
-      planter: ['#3f7a3a', '#ffd94d'],
-    },
-    defaultBlock: ['#3f7a3a', '#ffd94d'],
-  },
-  autumn: {
-    floor: '#4a3823', bossFloor: '#3a2c1c',
-    block: {
-      tree: ['#5d4426', '#e8862e'],
-      log: ['#6b4a2a', '#d8a05a'],
-      leaf: ['#7a5a28', '#e8a13c'],
-    },
-    defaultBlock: ['#5d4426', '#e8862e'],
-  },
-  winter: {
-    floor: '#33465e', bossFloor: '#28394d',
-    block: { ice: ['#7fb2d9', '#eaf4fb'], pond: ['#a8c8e0', '#ffffff'] },
-    defaultBlock: ['#7fb2d9', '#eaf4fb'],
-  },
+  spring: { floor: '#8ec07a', bossFloor: '#7ab368', dark: '#7ab368', light: '#a8d89a', tuft: '#57a773' },
+  summer: { floor: '#27604c', bossFloor: '#1f4c3d', dark: '#1f4c3d', light: '#2e7f8f', tuft: '#3a6b35' },
+  autumn: { floor: '#4a3823', bossFloor: '#3a2c1c', dark: '#3a2c1c', light: '#5d4426', tuft: '#6b4a2a' },
+  winter: { floor: '#33465e', bossFloor: '#28394d', dark: '#28394d', light: '#4a6a8a', tuft: '#4a6a8a' },
 };
 
 const ITEM_COLOR = {
@@ -275,32 +259,456 @@ const ITEM_COLOR = {
   'rapid-core': '#6fd6ff',
 };
 
-// 방 그리기: 바닥·장애물·출구·기록 조각·아이템. render.js의 drawGame이 방부터 부른다.
-// game: { roomIndex, cleared, logsFound, items } — items가 없으면 안 그린다.
-export function drawRoom(ctx, game = {}, seconds = 0) {
-  const layout = roomLayout(game.roomIndex ?? 0);
+// 픽셀 아트(4px 셀). 모든 그리기는 ctx.fillRect만 쓴다(테스트용 가짜 캔버스도 된다).
+const CELL = 4;
+
+// 방마다 고정된 시드 난수. 같은 방은 매번 같은 그림이 나온다.
+function mulberry32(seed) {
+  let a = seed;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function roomSeed(layoutIndex) {
+  return 20261130 + layoutIndex;
+}
+
+// 꽃 한 송이(3x3). P 꽃잎, C 꽃술.
+const FLOWER_SMALL = ['.P.', 'PCP', '.P.'];
+// 줄기 있는 들꽃(3x5). S 줄기, L 잎.
+const FLOWER_STEMMED = ['.P.', 'PCP', '.P.', 'LS.', '.S.'];
+
+function drawFlower(ctx, x, y, colors) {
+  for (let ry = 0; ry < FLOWER_SMALL.length; ry++) {
+    for (let rx = 0; rx < 3; rx++) {
+      const ch = FLOWER_SMALL[ry][rx];
+      if (ch === '.' || !colors[ch]) continue;
+      ctx.fillStyle = colors[ch];
+      ctx.fillRect(x + rx * CELL, y + ry * CELL, CELL, CELL);
+    }
+  }
+}
+
+function drawStemmedFlower(ctx, x, y, colors) {
+  for (let ry = 0; ry < FLOWER_STEMMED.length; ry++) {
+    for (let rx = 0; rx < 3; rx++) {
+      const ch = FLOWER_STEMMED[ry][rx];
+      if (ch === '.' || !colors[ch]) continue;
+      ctx.fillStyle = colors[ch];
+      ctx.fillRect(x + rx * CELL, y + ry * CELL, CELL, CELL);
+    }
+  }
+}
+
+// 들꽃 색 3종(분홍·노랑·흰 꽃).
+const WILD_COLORS = [
+  { P: '#f2a7c3', C: '#ffd94d', S: '#3a6b35', L: '#57a773' },
+  { P: '#ffd94d', C: '#e8862e', S: '#3a6b35', L: '#57a773' },
+  { P: '#ffffff', C: '#ef9fb8', S: '#3a6b35', L: '#57a773' },
+];
+
+// 포켓몬 풀숲 부쉬: 위쪽 둥글게 부풀고, 위는 밝고 아래는 어두운 그린. 꽃은 몇 송이만.
+function drawBush(ctx, bx, by, bw, bh, rand) {
+  for (let gy = by; gy < by + bh; gy += CELL) {
+    for (let gx = bx; gx < bx + bw; gx += CELL) {
+      const seg = (gx - bx) % 16;
+      const bump = (seg < 4 || seg >= 12) ? CELL : 0;
+      if (gy < by + bump) continue;
+      const v = (gy - by) / bh;
+      const r = rand();
+      let c;
+      if (v < 0.33) c = r < 0.45 ? '#7ec850' : (r < 0.8 ? '#a8e06e' : '#57a773');
+      else if (v < 0.66) c = r < 0.45 ? '#57a773' : (r < 0.8 ? '#7ec850' : '#3a6b35');
+      else c = r < 0.45 ? '#3a6b35' : (r < 0.8 ? '#57a773' : '#2e4d2f');
+      ctx.fillStyle = c;
+      ctx.fillRect(gx, gy, CELL, CELL);
+    }
+  }
+  const n = Math.max(2, Math.round((bw * bh) / 1200));
+  for (let i = 0; i < n; i++) {
+    const x = bx + 8 + Math.floor(rand() * Math.max(1, bw - 20));
+    const y = by + 8 + Math.floor(rand() * Math.max(1, bh - 20));
+    const c = WILD_COLORS[Math.floor(rand() * WILD_COLORS.length)];
+    drawFlower(ctx, x, y, { P: c.P, C: c.C });
+  }
+}
+
+// 개울: 블록 안에서 구불구불 흐르는 물길. 모래 둑 + 돌 + 물결.
+function drawStream(ctx, bx, by, bw, bh, rand) {
+  const midY = by + bh / 2;
+  for (let gy = by; gy < by + bh; gy += CELL) {
+    for (let gx = bx; gx < bx + bw; gx += CELL) {
+      const cy = gy + CELL / 2;
+      const centerY = midY + 10 * Math.sin((gx - bx) / 55);
+      const d = Math.abs(cy - centerY);
+      const r = rand();
+      if (d <= 18) {
+        let c = '#5fa8bd';
+        if (d > 13) c = '#4a90a8';
+        else if (r < 0.05) c = '#ffffff';
+        else if (Math.floor(gy / CELL) % 6 === 2 && r < 0.5) c = '#8fd0e0';
+        else if (r < 0.12) c = '#8fd0e0';
+        ctx.fillStyle = c;
+        ctx.fillRect(gx, gy, CELL, CELL);
+      } else if (d <= 22) {
+        let c = '#e8d8a8';
+        if (r < 0.15) c = '#9aa0a6';
+        else if (r < 0.25) c = '#57a773';
+        ctx.fillStyle = c;
+        ctx.fillRect(gx, gy, CELL, CELL);
+      }
+    }
+  }
+}
+
+// 둥근 연못: 둥근 모서리 + 모래 둑 + 물결.
+function drawPool(ctx, bx, by, bw, bh, rand) {
+  for (let gy = by; gy < by + bh; gy += CELL) {
+    for (let gx = bx; gx < bx + bw; gx += CELL) {
+      const edge = gx === bx || gx === bx + bw - CELL || gy === by || gy === by + bh - CELL;
+      const corner = (gx < bx + 8 || gx >= bx + bw - 8) && (gy < by + 8 || gy >= by + bh - 8);
+      const r = rand();
+      if (edge || corner) {
+        ctx.fillStyle = r < 0.15 ? '#9aa0a6' : '#e8d8a8';
+        ctx.fillRect(gx, gy, CELL, CELL);
+      } else {
+        const waveRow = ((gy - by) / CELL) % 5 === 0;
+        let c = '#5fa8bd';
+        if (r < 0.05) c = '#ffffff';
+        else if (waveRow && r < 0.35) c = '#bfe8f2';
+        else if (r < 0.15) c = '#bfe8f2';
+        ctx.fillStyle = c;
+        ctx.fillRect(gx, gy, CELL, CELL);
+      }
+    }
+  }
+}
+
+// 수로: 파란 물 + 물결 줄 + 반짝임.
+function drawWater(ctx, bx, by, bw, bh, rand) {
+  for (let gy = by; gy < by + bh; gy += CELL) {
+    for (let gx = bx; gx < bx + bw; gx += CELL) {
+      const r = rand();
+      const waveRow = ((gy - by) / CELL) % 5 === 0;
+      let c = '#2e7f8f';
+      if (r < 0.05) c = '#ffffff';
+      else if (waveRow && r < 0.35) c = '#a8e0ea';
+      else if (r < 0.15) c = '#a8e0ea';
+      else if (r < 0.2) c = '#27604c';
+      ctx.fillStyle = c;
+      ctx.fillRect(gx, gy, CELL, CELL);
+    }
+  }
+}
+
+// 화분: 나무 테두리 + 초록 + 노란 꽃.
+function drawPlanter(ctx, bx, by, bw, bh, rand) {
+  for (let gy = by; gy < by + bh; gy += CELL) {
+    for (let gx = bx; gx < bx + bw; gx += CELL) {
+      const border = gx === bx || gx === bx + bw - CELL || gy === by || gy === by + bh - CELL;
+      const r = rand();
+      let c;
+      if (border) c = '#8a6242';
+      else if (r < 0.5) c = '#57a773';
+      else if (r < 0.8) c = '#7ec850';
+      else c = '#3a6b35';
+      ctx.fillStyle = c;
+      ctx.fillRect(gx, gy, CELL, CELL);
+    }
+  }
+  const n = Math.max(2, Math.round((bw * bh) / 1200));
+  for (let i = 0; i < n; i++) {
+    const x = bx + 8 + Math.floor(rand() * Math.max(1, bw - 20));
+    const y = by + 8 + Math.floor(rand() * Math.max(1, bh - 20));
+    drawFlower(ctx, x, y, { P: '#ffd94d', C: '#e8862e' });
+  }
+}
+
+// 낙엽 더미: 주황/노랑/빨강 얼룩 + 둥근 위쪽.
+function drawLeafPile(ctx, bx, by, bw, bh, rand) {
+  for (let gy = by; gy < by + bh; gy += CELL) {
+    for (let gx = bx; gx < bx + bw; gx += CELL) {
+      const seg = (gx - bx) % 16;
+      const bump = (seg < 4 || seg >= 12) ? CELL : 0;
+      if (gy < by + bump) continue;
+      const v = (gy - by) / bh;
+      const r = rand();
+      let c;
+      if (v < 0.33) c = r < 0.45 ? '#e8a13c' : (r < 0.8 ? '#f2c94d' : '#e8862e');
+      else if (v < 0.66) c = r < 0.45 ? '#e8862e' : (r < 0.8 ? '#e8a13c' : '#d94f2e');
+      else c = r < 0.45 ? '#c25e1e' : (r < 0.8 ? '#a84a1a' : '#e8862e');
+      ctx.fillStyle = c;
+      ctx.fillRect(gx, gy, CELL, CELL);
+    }
+  }
+}
+
+// 쓰러진 통나무: 껍질 줄무늬 + 양끝 나이테(네모 고리).
+function drawLog(ctx, bx, by, bw, bh, rand) {
+  for (let gy = by; gy < by + bh; gy += CELL) {
+    for (let gx = bx; gx < bx + bw; gx += CELL) {
+      const r = rand();
+      const row = Math.floor((gy - by) / CELL);
+      let c = row % 3 === 0 ? '#8a6242' : (r < 0.5 ? '#6b4a2a' : '#5d4426');
+      if (row === 0) c = '#a87c4e';
+      ctx.fillStyle = c;
+      ctx.fillRect(gx, gy, CELL, CELL);
+    }
+  }
+  for (const ex of [bx + 2, bx + bw - 14]) {
+    ctx.fillStyle = '#d8a05a';
+    ctx.fillRect(ex, by + 10, 12, 20);
+    ctx.fillStyle = '#a87c4e';
+    ctx.fillRect(ex + 3, by + 15, 6, 10);
+  }
+}
+
+// 얼음: 옅은 파랑 + 반짝임 + 금.
+function drawIce(ctx, bx, by, bw, bh, rand) {
+  for (let gy = by; gy < by + bh; gy += CELL) {
+    for (let gx = bx; gx < bx + bw; gx += CELL) {
+      const r = rand();
+      const row = Math.floor((gy - by) / CELL);
+      let c = '#7fb2d9';
+      if (r < 0.06) c = '#ffffff';
+      else if (row === 0) c = '#eaf4fb';
+      else if (r < 0.15) c = '#eaf4fb';
+      else if (r < 0.2) c = '#5a8ab0';
+      ctx.fillStyle = c;
+      ctx.fillRect(gx, gy, CELL, CELL);
+    }
+  }
+  const crackX = bx + 8 + Math.floor(rand() * Math.max(1, bw - 24));
+  ctx.fillStyle = '#5a8ab0';
+  ctx.fillRect(crackX, by, CELL, bh);
+}
+
+// 얼어붙은 연못: 옅은 파랑 + 금 + 반짝임.
+function drawFrozenPond(ctx, bx, by, bw, bh, rand) {
+  for (let gy = by; gy < by + bh; gy += CELL) {
+    for (let gx = bx; gx < bx + bw; gx += CELL) {
+      const r = rand();
+      let c = '#a8c8e0';
+      if (r < 0.06) c = '#ffffff';
+      else if (r < 0.14) c = '#eaf4fb';
+      else if (r < 0.18) c = '#7fb2d9';
+      ctx.fillStyle = c;
+      ctx.fillRect(gx, gy, CELL, CELL);
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = bx + 12 + Math.floor(rand() * Math.max(1, bw - 24));
+    ctx.fillStyle = '#5a8ab0';
+    ctx.fillRect(x, by, CELL, bh);
+  }
+}
+
+// 나무 도트맵(28x26). P 분홍 수관, L 연분홍, W 흰 꽃, B 가지, T 줄기. D는 테두리(그릴 때 계산).
+const TREE_MAP = [
+  '...........PPPPPP...........',
+  '.........PPPPPPPPPP.........',
+  '........PPPPPPPPPPPP........',
+  '.......PPPPPLLLLPPPPPP......',
+  '......PPPPLLLLLLLPPPPPP.....',
+  '.....PPPPLLLWWWWLLPPPPPP....',
+  '.....PPPLLLWWWWWWLLPPPPP....',
+  '....PPPLLLWWWWWWLLPPPPPP....',
+  '....PPPLLLWWWWLLLPPPPPPP....',
+  '....PPPPPLLLLLLPPPPPPPP.....',
+  '...PPPPPPPPPPPPPPPPPPPP.....',
+  '...PPPPPPPPPPPPPPPPPPPP.....',
+  '....PPPPPPPPPPPPPPPPPP......',
+  '.....PPPBBPPPPPPPPPBB.......',
+  '......PPPBBPPPPPPBBP........',
+  '.......PPPBBPPPPBBP.........',
+  '.........PPBBPPBB...........',
+  '............TTTT............',
+  '............TTTT............',
+  '............TTTT............',
+  '............TTTT............',
+  '............TTTT............',
+  '...........TTTTTT...........',
+  '...........TTTTTT...........',
+  '..........TTTTTTTT..........',
+  '.........TTTTTTTTTT.........',
+];
+const TREE_COLORS = { P: '#f2a7c3', L: '#f8cfe0', W: '#ffffff', B: '#8a6242', T: '#6b4a2a', D: '#d4789f' };
+const AUTUMN_TREE_COLORS = { P: '#e8862e', L: '#e8a13c', W: '#d94f2e', B: '#6b4a2a', T: '#5d4426', D: '#c25e1e' };
+
+// 나무 그리기. 블록 크기에 맞춰 셀 크기를 정한다(140x130 → 5px, 60x60 → 2px).
+// season이 'autumn'이면 단풍 색, 그 외(봄 벚꽃나무)는 분홍 색.
+function drawTree(ctx, bx, by, bw, bh, season) {
+  const cell = Math.max(1, Math.floor(bw / 28));
+  const ox = bx + Math.floor((bw - 28 * cell) / 2);
+  const oy = by + Math.floor((bh - 26 * cell) / 2);
+  const colors = season === 'autumn' ? AUTUMN_TREE_COLORS : TREE_COLORS;
+  const grid = TREE_MAP.map((row) => row.split(''));
+  const h = grid.length, w = grid[0].length;
+  const isCanopy = (ch) => ch === 'P' || ch === 'L' || ch === 'W';
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!isCanopy(grid[y][x])) continue;
+      const edge = y === 0 || y === h - 1 || x === 0 || x === w - 1 ||
+        grid[y - 1][x] === '.' || grid[y + 1][x] === '.' ||
+        grid[y][x - 1] === '.' || grid[y][x + 1] === '.';
+      if (edge) grid[y][x] = 'D';
+    }
+  }
+  // 그림자: 나무 밑에 어두운 띠.
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(ox, oy + h * cell, w * cell, 8);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const ch = grid[y][x];
+      if (ch === '.') continue;
+      ctx.fillStyle = colors[ch];
+      ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+    }
+  }
+}
+
+// 정적 레이어 그리기: 바닥·돌담·낙하물·장애물·들꽃. 방마다 고정 시드로 결정적이다.
+// fillRect만 쓴다. drawRoom이 브라우저에서는 이걸 오프스크린 캔버스에 한 번만
+// 그리고, 테스트 환경에서는 매번 직접 그린다.
+function renderStatic(ctx, layout, seed) {
+  const rand = mulberry32(seed);
   const style = SEASON_STYLE[layout.season];
+  const season = layout.season;
 
   // 바닥: 계절별 색. 보스방(적 0마리)은 같은 계절을 어둡게 쓴다.
   ctx.fillStyle = layout.enemyCount === 0 ? style.bossFloor : style.floor;
   ctx.fillRect(0, 0, 960, 540);
 
-  // 플레이 영역 테두리(돌담)
-  ctx.fillStyle = '#5a5348';
-  ctx.fillRect(PLAY_AREA.x - 8, PLAY_AREA.y - 8, PLAY_AREA.w + 16, 8);
-  ctx.fillRect(PLAY_AREA.x - 8, PLAY_AREA.y + PLAY_AREA.h, PLAY_AREA.w + 16, 8);
-  ctx.fillRect(PLAY_AREA.x - 8, PLAY_AREA.y - 8, 8, PLAY_AREA.h + 16);
-  ctx.fillRect(PLAY_AREA.x + PLAY_AREA.w, PLAY_AREA.y - 8, 8, PLAY_AREA.h + 16);
+  // 바닥 질감: 어두운 셀·밝은 셀·풀잎. 가을은 낙엽, 겨울은 눈을 더한다.
+  for (let gy = 0; gy < 540; gy += CELL) {
+    for (let gx = 0; gx < 960; gx += CELL) {
+      const r = rand();
+      if (r < 0.08) {
+        ctx.fillStyle = style.dark;
+        ctx.fillRect(gx, gy, CELL, CELL);
+      } else if (r < 0.12) {
+        ctx.fillStyle = style.light;
+        ctx.fillRect(gx, gy, CELL, CELL);
+      } else if (r < 0.135) {
+        ctx.fillStyle = style.tuft;
+        ctx.fillRect(gx, gy, CELL, CELL * 2);
+      } else if (season === 'autumn' && r < 0.145) {
+        ctx.fillStyle = '#e8862e';
+        ctx.fillRect(gx, gy, CELL, CELL);
+      } else if (season === 'winter' && r < 0.145) {
+        ctx.fillStyle = '#eaf4fb';
+        ctx.fillRect(gx, gy, CELL, CELL);
+      }
+    }
+  }
 
-  // 장애물: 종류별 색 + 장식 점 3개. 위치는 블록 안에서 고정(깜빡이지 않게).
-  for (const [x, y, w, h, kind] of layout.blocks) {
-    const [fill, dot] = style.block[kind] || style.defaultBlock;
-    ctx.fillStyle = fill;
-    ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = dot;
-    ctx.fillRect(x + 12, y + 12, 6, 6);
-    ctx.fillRect(x + w - 18, y + h - 18, 6, 6);
-    ctx.fillRect(x + w / 2 - 3, y + h / 2 - 3, 6, 6);
+  // 플레이 영역 테두리(돌담): 8px 벽돌을 번갈아.
+  for (let gx = 40; gx < 920; gx += 8) {
+    ctx.fillStyle = gx % 16 === 0 ? '#5a5348' : '#6b6257';
+    ctx.fillRect(gx, 48, 8, 8);
+    ctx.fillRect(gx, 484, 8, 8);
+  }
+  for (let gy = 48; gy < 492; gy += 8) {
+    ctx.fillStyle = gy % 16 === 0 ? '#5a5348' : '#6b6257';
+    ctx.fillRect(40, gy, 8, 8);
+    ctx.fillRect(912, gy, 8, 8);
+  }
+
+  // 꽃잎·낙엽·눈이 떨어지지 않는 자리: 장애물·아이템 자리·기록 조각 위에는 안 둔다.
+  const noDraw = [
+    ...layout.blocks.map(([x, y, w, h]) => ({ x, y, w, h })),
+    ...layout.itemSpots.map((s) => ({ x: s.x - 6, y: s.y - 6, w: 12, h: 12 })),
+    ...(layout.log ? [{ x: layout.log.x - 8, y: layout.log.y - 11, w: 16, h: 22 }] : []),
+  ];
+  const hitsNoDraw = (x, y, w, h) =>
+    noDraw.some((b) => x < b.x + b.w && b.x < x + w && y < b.y + b.h && b.y < y + h);
+
+  // 계절 낙하물: 봄 꽃잎 48장 / 가을 낙엽 24장 / 겨울 눈 24개.
+  if (season === 'spring' || season === 'autumn' || season === 'winter') {
+    const petalColors = season === 'spring'
+      ? ['#f4b8d0', '#e87ba8', '#f8cfe0']
+      : season === 'autumn'
+        ? ['#e8862e', '#e8a13c', '#d94f2e']
+        : ['#ffffff', '#eaf4fb', '#ffffff'];
+    const n = season === 'spring' ? 48 : 24;
+    for (let i = 0; i < n; i++) {
+      const x = 56 + rand() * 848;
+      const y = 58 + rand() * 424;
+      const horizontal = i % 2 === 0;
+      const w = horizontal ? 8 : 5;
+      const h = horizontal ? 5 : 8;
+      if (hitsNoDraw(x, y, w, h)) continue;
+      ctx.fillStyle = petalColors[i % 3];
+      ctx.fillRect(x, y, w, h);
+    }
+  }
+
+  // 장애물: 종류마다 픽셀 그리기로 그린다.
+  for (const [bx, by, bw, bh, kind] of layout.blocks) {
+    if (kind === 'stream') drawStream(ctx, bx, by, bw, bh, rand);
+    else if (kind === 'pool') drawPool(ctx, bx, by, bw, bh, rand);
+    else if (kind === 'frozen') drawFrozenPond(ctx, bx, by, bw, bh, rand);
+    else if (kind === 'water') drawWater(ctx, bx, by, bw, bh, rand);
+    else if (kind === 'planter') drawPlanter(ctx, bx, by, bw, bh, rand);
+    else if (kind === 'leaf') drawLeafPile(ctx, bx, by, bw, bh, rand);
+    else if (kind === 'log') drawLog(ctx, bx, by, bw, bh, rand);
+    else if (kind === 'ice') drawIce(ctx, bx, by, bw, bh, rand);
+    else if (kind === 'tree') {
+      drawTree(ctx, bx, by, bw, bh, season);
+      // 큰 봄 벚꽃나무(2번방): 수관 아래 흩날리는 꽃잎 12장.
+      if (season === 'spring' && bw >= 100) {
+        for (let i = 0; i < 12; i++) {
+          const x = bx - 10 + rand() * (bw + 20);
+          const y = by + bh - 45 + rand() * 60;
+          ctx.fillStyle = ['#f4b8d0', '#e87ba8', '#f8cfe0'][i % 3];
+          ctx.fillRect(x, y, 8, 5);
+        }
+      }
+    } else drawBush(ctx, bx, by, bw, bh, rand); // 'flower' 등: 풀숲 부쉬
+  }
+
+  // 바닥 들꽃: 봄·여름만. 줄기+잎까지 있는 꽃송이 20송이.
+  if (season === 'spring' || season === 'summer') {
+    let placed = 0;
+    let tries = 0;
+    while (placed < 20 && tries < 150) {
+      tries++;
+      const x = PLAY_AREA.x + 8 + Math.floor(rand() * (PLAY_AREA.w - 30));
+      const y = PLAY_AREA.y + 8 + Math.floor(rand() * (PLAY_AREA.h - 40));
+      if (hitsNoDraw(x, y, 12, 20)) continue;
+      const c = WILD_COLORS[Math.floor(rand() * WILD_COLORS.length)];
+      drawStemmedFlower(ctx, x, y, c);
+      placed++;
+    }
+  }
+}
+
+// 방 그리기: 정적 레이어 + 출구·기록 조각·아이템. render.js의 drawGame이 방부터 부른다.
+// game: { roomIndex, cleared, logsFound, items } — items가 없으면 안 그린다.
+let cachedRoomIndex = -1;
+let cachedLayer = null;
+
+export function drawRoom(ctx, game = {}, seconds = 0) {
+  const roomIndex = game.roomIndex ?? 0;
+  const layout = roomLayout(roomIndex);
+
+  // 정적 레이어: 브라우저에서는 방마다 한 번만 그려서 재사용한다.
+  // 테스트 환경(document 없음)에서는 매번 직접 그린다.
+  if (typeof document !== 'undefined' && document.createElement) {
+    if (cachedRoomIndex !== roomIndex || !cachedLayer) {
+      cachedLayer = document.createElement('canvas');
+      cachedLayer.width = 960;
+      cachedLayer.height = 540;
+      renderStatic(cachedLayer.getContext('2d'), layout, roomSeed(roomIndex));
+      cachedRoomIndex = roomIndex;
+    }
+    ctx.drawImage(cachedLayer, 0, 0);
+  } else {
+    renderStatic(ctx, layout, roomSeed(roomIndex));
   }
 
   // 출구: 방을 비우면 빛난다.
