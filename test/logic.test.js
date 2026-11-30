@@ -14,10 +14,11 @@ test('blocked: 빈 공간은 false, 벽에 닿으면 true', () => {
 
 test('blocked: 장애물에 겹치면 true, 경계에 닿으면 false', () => {
   const blocks = roomBlocks(0);
-  // 가운데 개울 [380, 240, 200, 64]: 중심은 겹침, 바깥 경계는 안 닿음
+  // 개울 [380, 240, 200, 64] 위쪽 경계: 중심은 겹침, 바깥 경계는 안 닿음
+  // 왼쪽 경계(380)는 낮은 부쉬 [340, 250, 40, 40]와 맞닿아 있어 경계 테스트에 쓸 수 없다.
   assert.equal(blocked(480, 270, 12, blocks), true);
-  assert.equal(blocked(380 - 12, 270, 12, blocks), false);
-  assert.equal(blocked(380 - 11, 270, 12, blocks), true);
+  assert.equal(blocked(480, 240 - 12, 12, blocks), false);
+  assert.equal(blocked(480, 240 - 11, 12, blocks), true);
 });
 
 test('resolveCircle: 장애물에 겹친 원을 밖으로 밀어낸다', () => {
