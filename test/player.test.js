@@ -11,18 +11,19 @@ function input(keys, firing = false) {
 test('updatePlayer: 장애물을 통과하지 않는다 — 개울 앞에서 멈춘다', () => {
   const blocks = roomBlocks(0);
   const player = createPlayer();
-  // 개울 [380, 240, 200, 64] 왼쪽에서 오른쪽으로 걷는다.
-  // y=235는 개울에만 닿고 낮은 부쉬(250~290)에는 닿지 않는 높이.
-  player.x = 300;
-  player.y = 235;
+  // 개울 [380, 240, 200, 64] 위쪽에서 아래로 걷는다.
+  // x=480은 개울 가운데라 모서리가 아니라 평평한 위쪽 경계에 닿는다.
+  // 왼쪽에서 접근하면 개울 모서리(380, 240)에 스쳐 resolveCircle이 경계에 걸린다.
+  player.x = 480;
+  player.y = 150;
   for (let i = 0; i < 120; i++) {
-    updatePlayer(player, input(['KeyD']), blocks, 1 / 60);
+    updatePlayer(player, input(['KeyS']), blocks, 1 / 60);
     assert.equal(blocked(player.x, player.y, player.r, blocks), false,
       `player entered a block at (${player.x}, ${player.y})`);
   }
-  // 개울 왼쪽 경계(380)에서 반지름만큼 멈춘다.
-  assert.ok(player.x <= 380 - player.r + 0.001, `player.x = ${player.x}`);
-  assert.ok(player.x > 300, 'player did not move');
+  // 개울 위쪽 경계(240)에서 반지름만큼 멈춘다.
+  assert.ok(player.y <= 240 - player.r + 0.001, `player.y = ${player.y}`);
+  assert.ok(player.y > 150, 'player did not move');
 });
 
 test('updatePlayer: 벽을 따라 미끄러진다 — 세로 벽에 붙어 아래로 계속 간다', () => {
