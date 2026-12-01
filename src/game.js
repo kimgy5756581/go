@@ -57,6 +57,7 @@ export class Game {
       if (pos) this.enemies.push(createRoomEnemy(layout.season, i, pos.x, pos.y, index));
     }
     this.items = layout.itemSpots.map((spot) => ({ ...spot, taken: false }));
+    this.lastPickup = null;
     this.boss = layout.enemyCount === 0 ? createRoomBoss(layout.season) : null;
     this.bullets = [];
     this.cleared = false;
@@ -154,7 +155,10 @@ export class Game {
     for (const item of this.items) {
       if (item.taken) continue;
       if (Math.hypot(item.x - this.player.x, item.y - this.player.y) <= this.player.r + 10) {
-        if (applyItem(this.player, item.id)) item.taken = true;
+        if (applyItem(this.player, item.id)) {
+          item.taken = true;
+          this.lastPickup = { id: item.id, at: this.seconds };
+        }
       }
     }
 

@@ -253,11 +253,52 @@ const SEASON_STYLE = {
   winter: { floor: '#33465e', bossFloor: '#28394d', dark: '#28394d', light: '#4a6a8a', tuft: '#4a6a8a' },
 };
 
-const ITEM_COLOR = {
-  'repair-kit': '#7ddc8a',
-  'power-cell': '#ffd94d',
-  'rapid-core': '#6fd6ff',
+// 아이템 스프라이트(7x7 픽셀, 4px 셀 = 28x28). 기능이 모양으로 읽히게 한다:
+// 수리 키트는 십자, 파워 셀은 번개, 신속 코어는 >> 표시.
+// glow는 스프라이트 뒤에 깔리는 은은한 빛의 RGB이다.
+const ITEM_SPRITES = {
+  'repair-kit': {
+    glow: '125, 220, 138',
+    palette: { X: '#2b2f36', W: '#f4f6f8', R: '#e8453c', S: '#cfd8df' },
+    rows: [
+      '.XXXXX.',
+      'XWWWWWX',
+      'XWWRWWX',
+      'XWRRRWX',
+      'XWWRWWX',
+      'XWSSSWX',
+      '.XXXXX.',
+    ],
+  },
+  'power-cell': {
+    glow: '255, 217, 77',
+    palette: { X: '#2b2f36', Y: '#ffd94d', A: '#e8a91c', B: '#4a3603' },
+    rows: [
+      '..XXX..',
+      '.XXXXX.',
+      'XYYBYAX',
+      'XYBBYAX',
+      'XYBBBAX',
+      'XYBYYAX',
+      '.XXXXX.',
+    ],
+  },
+  'rapid-core': {
+    glow: '111, 214, 255',
+    palette: { X: '#123a4d', C: '#6fd6ff', D: '#2b9fd8', W: '#ffffff', L: '#c9f2ff' },
+    rows: [
+      '..XXX..',
+      '.XLCCX.',
+      'XWCWCCX',
+      'XCWCWCX',
+      'XWCWCCX',
+      '.XDDDX.',
+      '..XXX..',
+    ],
+  },
 };
+
+const ITEM_SIZE = 28; // 7셀 x 4px
 
 // 픽셀 아트(4px 셀). 모든 그리기는 ctx.fillRect만 쓴다(테스트용 가짜 캔버스도 된다).
 const CELL = 4;
@@ -692,6 +733,43 @@ function renderStatic(ctx, layout, seed) {
 let cachedRoomIndex = -1;
 let cachedLayer = null;
 
+// 아이템이 위아래로 살짝 떠다니는 오프셋. render.js의 효과 라벨도 같은 값을 쓴다.
+export function itemBob(item, seconds) {
+  return Math.round(Math.sin(seconds * 2 + (item.x + item.y) * 0.05) * 2);
+}
+
+function drawItem(ctx, item, seconds) {
+  const sprite = ITEM_SPRITES[item.id];
+  const bob = itemBob(item, seconds);
+  // 바닥 그림자: 떠 있는 느낌을 준다.
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.fillRect(item.x - 11, item.y + 12, 22, 4);
+  if (!sprite) {
+    ctx.fillStyle = '#ffd94d';
+    ctx.fillRect(item.x - 6, item.y - 6 + bob, 12, 12);
+    return;
+  }
+  // 은은한 빛: 맥동하며 줍는 물건으로 읽히게 한다.
+  const pulse = 0.5 + 0.5 * Math.sin(seconds * 2.2 + (item.x + item.y) * 0.05);
+  for (let i = 3; i >= 1; i--) {
+    const size = ITEM_SIZE + i * 6 + Math.round(pulse * 4);
+    ctx.fillStyle = `rgba(${sprite.glow}, ${0.05 + (3 - i) * 0.04 + pulse * 0.03})`;
+    ctx.fillRect(item.x - size / 2, item.y + bob - size / 2, size, size);
+  }
+  // 스프라이트 본체
+  const ox = item.x - ITEM_SIZE / 2;
+  const oy = item.y + bob - ITEM_SIZE / 2;
+  for (let r = 0; r < sprite.rows.length; r++) {
+    const row = sprite.rows[r];
+    for (let c = 0; c < row.length; c++) {
+      const color = sprite.palette[row[c]];
+      if (!color) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(ox + c * CELL, oy + r * CELL, CELL, CELL);
+    }
+  }
+}
+
 export function drawRoom(ctx, game = {}, seconds = 0) {
   const roomIndex = game.roomIndex ?? 0;
   const layout = roomLayout(roomIndex);
@@ -730,7 +808,6 @@ export function drawRoom(ctx, game = {}, seconds = 0) {
   // render.js가 game.items를 넘긴다. items가 없으면(예: 오래된 호출) 안 그린다.
   for (const item of game.items || []) {
     if (item.taken) continue;
-    ctx.fillStyle = ITEM_COLOR[item.id] || '#ffd94d';
-    ctx.fillRect(item.x - 6, item.y - 6, 12, 12);
+    drawItem(ctx, item, seconds);
   }
 }

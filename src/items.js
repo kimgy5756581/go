@@ -27,7 +27,7 @@ export const ITEMS = [
   {
     id: 'rapid-core',
     name: 'Rapid Core',
-    label: 'Fire interval x0.8',
+    label: 'Fire x0.8',
     text: 'Shoots faster. Fire interval x0.8 (min 0.1s).',
     apply(player) {
       player.fireInterval = Math.max(0.1, player.fireInterval * 0.8);
