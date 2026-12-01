@@ -8,7 +8,7 @@ test('winter encounter loads each enemy role and a boss in clear space', () => {
   const game = new Game();
   game.loadRoom(6);
   assert.equal(game.enemies.length, 15);
-  assert.equal(new Set(game.enemies.map(e => e.kind)).size, 3);
+  assert.equal(new Set(game.enemies.map(e => e.profile.role)).size, 3);
   for (const e of game.enemies) assert.equal(blocked(e.x,e.y,e.r,game.blocks), false);
   game.loadRoom(7);
   const b = game.boss;
