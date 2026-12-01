@@ -200,3 +200,31 @@ test('game over on 0 HP, and R restarts', () => {
   assert.equal(game.player.hp, 100);
   assert.equal(game.roomIndex, 0);
 });
+
+test('picking up an item records lastPickup for the toast', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  // Room 0: power-cell at (480, 430). Stand on it.
+  game.player.x = 480;
+  game.player.y = 430;
+  game.update(0.016, makeInput());
+
+  const cell = game.items.find((it) => it.id === 'power-cell');
+  assert.equal(cell.taken, true);
+  assert.equal(game.player.damage, 28);
+  assert.equal(game.lastPickup.id, 'power-cell');
+  assert.ok(game.lastPickup.at <= game.seconds);
+});
+
+test('a repair kit at full HP stays on the floor and records no pickup', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  // Room 0: repair-kit at (480, 110); HP starts full, so it cannot apply.
+  game.player.x = 480;
+  game.player.y = 110;
+  game.update(0.016, makeInput());
+
+  const kit = game.items.find((it) => it.id === 'repair-kit');
+  assert.equal(kit.taken, false);
+  assert.equal(game.lastPickup, null);
+});
