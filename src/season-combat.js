@@ -1,3 +1,5 @@
+import { monsterPose, idleBossFrame } from './monster-animation.js';
+
 const sprites = new Map();
 
 function monsterSprite(entity) {
@@ -157,15 +159,15 @@ export function updateRoomBoss(boss, player, blocks, dt) {
 
 export function drawRoomEnemy(ctx, entity, seconds) {
   if (!entity.profile) return drawEnemy(ctx, entity, seconds);
-  drawSeasonMonster(ctx, entity);
+  drawSeasonMonster(ctx, entity, seconds);
 }
 
 export function drawRoomBoss(ctx, entity, seconds) {
   if (!entity.profile) return drawBoss(ctx, entity, seconds);
-  drawSeasonMonster(ctx, entity);
+  drawSeasonMonster(ctx, entity, seconds);
 }
 
-function drawSeasonMonster(ctx, entity) {
+function drawSeasonMonster(ctx, entity, seconds) {
   if (entity.hp <= 0) return;
   const { x, y, r, profile } = entity;
   ctx.save();
@@ -188,7 +190,28 @@ function drawSeasonMonster(ctx, entity) {
     ctx.imageSmoothingEnabled = false;
     if (entity.flash > 0) ctx.filter = 'brightness(1.7)';
     else if (entity.phase === 'warning') ctx.filter = 'brightness(1.25)';
-    ctx.drawImage(sprite, -width / 2, -height / 2, width, height);
+    const casting = profile.role === 'mage' && entity.phase === 'warning';
+    const idle = entity.kind === 'boss' && entity.phase !== 'charging';
+    const pose = casting ? (entity.cooldown > profile.warning * 0.48 ? 1 : 2)
+      : idle ? idleBossFrame(seconds) : 0;
+    ctx.drawImage(monsterPose(sprite, casting ? 'cast' : 'idle', pose),
+      -width / 2, -height / 2, width, height);
+    if (casting) {
+      // Small gathering sparks appear on the side of the locked shot.
+      const dx = Math.cos(entity.angle);
+      const dy = Math.sin(entity.angle);
+      const range = pose === 1 ? r * 1.15 : r * 1.42;
+      const x = Math.round(dx * range);
+      const y = Math.round(dy * range);
+      ctx.filter = 'none';
+      ctx.fillStyle = profile.color;
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+      if (pose === 2) {
+        ctx.fillStyle = '#fff5d8';
+        ctx.fillRect(x - 1, y - 1, 2, 2);
+        ctx.fillRect(Math.round(x - dy * 5), Math.round(y + dx * 5), 2, 2);
+      }
+    }
     ctx.restore();
     return;
   }
