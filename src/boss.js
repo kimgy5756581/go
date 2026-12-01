@@ -1,3 +1,5 @@
+import { monsterPose, idleBossFrame } from './monster-animation.js';
+
 // assets/boss/boss_front_idle_1.png: front idle sprite.
 const sprite = typeof Image === 'function' ? new Image() : null;
 if (sprite) sprite.src = new URL('../assets/boss/boss_front_idle_1.png', import.meta.url).href;
@@ -45,7 +47,7 @@ export function drawBoss(ctx, boss, seconds) {
     const height = width * sprite.naturalHeight / sprite.naturalWidth;
     ctx.imageSmoothingEnabled = false;
     if (boss.flash > 0) ctx.filter = 'brightness(1.7)';
-    ctx.drawImage(sprite, -width / 2, -height / 2, width, height);
+    ctx.drawImage(monsterPose(sprite, 'idle', idleBossFrame(seconds)), -width / 2, -height / 2, width, height);
     ctx.restore();
     return;
   }

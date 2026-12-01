@@ -78,7 +78,7 @@ test('a bullet that leaves the screen is removed', () => {
   assert.equal(game.bullets.length, 0);
 });
 
-test('start() loads the first room with 9 enemies', () => {
+test('start() loads the first room with the 9 spring enemies', () => {
   const game = new Game(seededRandom());
   game.start();
 
@@ -128,7 +128,6 @@ test('the spring and winter boss rooms spawn distinct bosses', () => {
   assert.equal(game.boss.maxHp, 240);
   assert.equal(game.enemies.length, 0);
 
-  // TODO: the winter boss is not made yet.
   game.loadRoom(7);
   assert.equal(game.boss.hp, 900);
   assert.equal(game.enemies.length, 0);
@@ -170,10 +169,14 @@ test('an enemy bullet hurts the player', () => {
   assert.equal(game.bullets.length, 0);
 });
 
-test('defeating the winter boss wins the run', () => {
+test('the winter exit is locked until boss defeat, which wins the run', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(7);
+  game.player.x = 900;
+  game.player.y = 270;
+  game.update(0, makeInput());
+  assert.equal(game.state, 'playing');
   game.boss.hp = 0;
   game.update(0, makeInput());
   assert.equal(game.state, 'victory');

@@ -1,8 +1,10 @@
+import { monsterPose, idleBossFrame } from './monster-animation.js';
+
 const sprites = new Map();
 
 function monsterSprite(entity) {
   if (typeof Image !== 'function') return null;
-  const role = entity.kind;
+  const role = entity.profile?.role ?? entity.kind;
   const key = `${entity.season}_${role}`;
   if (!sprites.has(key)) {
     const image = new Image();
@@ -23,6 +25,10 @@ export function createRoomEnemy(season, index, x, y, room) {
   const group = LOADOUTS[season]?.groups.find(group => index < group.until);
   if (!group) return createEnemy('chaser', x, y, room);
   const { role, hp, radius } = group;
+  if (season === 'winter' && role === 'mage' && index === LOADOUTS.winter.groups[0].until) {
+    const enemy = createEnemy('shooter', x, y, room);
+    return { ...enemy, season, phase: 'ready', angle: 0, profile: group };
+  }
   return { kind: role, season, x, y, r: radius, hp, flash: 0, cooldown: (role === 'assassin' ? group.dashCooldown : 0.5) + (index % 5) * 0.23,
     phase: 'ready', angle: 0, profile: group };
 }
@@ -92,8 +98,8 @@ function charge(entity, player, blocks, dt) {
 
 export function updateRoomEnemy(enemy, player, blocks, dt) {
   if (!enemy.profile) {
-    updateEnemy(enemy, player, blocks, dt);
-    return [];
+    const shot = updateEnemy(enemy, player, blocks, dt);
+    return shot ? [shot] : [];
   }
   if (enemy.hp <= 0) return [];
   const p = enemy.profile;
@@ -125,6 +131,13 @@ export function updateRoomEnemy(enemy, player, blocks, dt) {
     return [];
   }
   enemy.phase = 'ready';
+  if (enemy.kind === 'shooter') {
+    // The warning locked the aim; use the shared shooter's shot and cooldown.
+    const target = { x: enemy.x + Math.cos(enemy.angle), y: enemy.y + Math.sin(enemy.angle) };
+    enemy.cooldown = 0;
+    const shot = updateEnemy(enemy, target, blocks, 0);
+    return shot ? [shot] : [];
+  }
   enemy.cooldown = p.interval;
   return Array.from({ length: p.shots }, (_, i) =>
     shoot(enemy, enemy.angle + (i - (p.shots - 1) / 2) * p.spread));
@@ -157,15 +170,15 @@ export function updateRoomBoss(boss, player, blocks, dt) {
 
 export function drawRoomEnemy(ctx, entity, seconds) {
   if (!entity.profile) return drawEnemy(ctx, entity, seconds);
-  drawSeasonMonster(ctx, entity);
+  drawSeasonMonster(ctx, entity, seconds);
 }
 
 export function drawRoomBoss(ctx, entity, seconds) {
   if (!entity.profile) return drawBoss(ctx, entity, seconds);
-  drawSeasonMonster(ctx, entity);
+  drawSeasonMonster(ctx, entity, seconds);
 }
 
-function drawSeasonMonster(ctx, entity) {
+function drawSeasonMonster(ctx, entity, seconds) {
   if (entity.hp <= 0) return;
   const { x, y, r, profile } = entity;
   ctx.save();
@@ -188,7 +201,28 @@ function drawSeasonMonster(ctx, entity) {
     ctx.imageSmoothingEnabled = false;
     if (entity.flash > 0) ctx.filter = 'brightness(1.7)';
     else if (entity.phase === 'warning') ctx.filter = 'brightness(1.25)';
-    ctx.drawImage(sprite, -width / 2, -height / 2, width, height);
+    const casting = profile.role === 'mage' && entity.phase === 'warning';
+    const idle = entity.kind === 'boss' && entity.phase !== 'charging';
+    const pose = casting ? (entity.cooldown > profile.warning * 0.48 ? 1 : 2)
+      : idle ? idleBossFrame(seconds) : 0;
+    ctx.drawImage(monsterPose(sprite, casting ? 'cast' : 'idle', pose),
+      -width / 2, -height / 2, width, height);
+    if (casting) {
+      // Small gathering sparks appear on the side of the locked shot.
+      const dx = Math.cos(entity.angle);
+      const dy = Math.sin(entity.angle);
+      const range = pose === 1 ? r * 1.15 : r * 1.42;
+      const x = Math.round(dx * range);
+      const y = Math.round(dy * range);
+      ctx.filter = 'none';
+      ctx.fillStyle = profile.color;
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+      if (pose === 2) {
+        ctx.fillStyle = '#fff5d8';
+        ctx.fillRect(x - 1, y - 1, 2, 2);
+        ctx.fillRect(Math.round(x - dy * 5), Math.round(y + dx * 5), 2, 2);
+      }
+    }
     ctx.restore();
     return;
   }

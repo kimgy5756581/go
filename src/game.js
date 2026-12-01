@@ -1,18 +1,13 @@
 // Game state and per-frame updates (Member 4).
 // No DOM access here, so everything in this file can be tested with node --test.
 //
-// Wires together the four members' code: rooms (#3), chaser + boss (#2),
-// items (#3), and the game loop (#4). Seasonal combat (season-combat.js)
-// provides the per-season enemies and bosses.
-// Music: each room has its own track (music.js, 8 tracks). loadRoom plays
-// the room's track; M toggles sound on/off (main.js).
-// Rooms: 8 total — one mob zone + one boss room per season (4 seasons).
-// The winter boss room is the last room and the finale. The final boss
-// (the Season Tree, PR #29) has no room.
-// The shooter enemy (#28) is not wired into the game loop yet.
+// Eight rooms: one mob zone and one boss room per season.
+// The winter boss room is the finale (#31); the separate Tree of Seasons
+// encounter (#18 / #29) is outside the eight-room plan.
+// Each room loads its own music track; M toggles music in main.js.
 import { createPlayer, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
-import { enemyContact } from './enemy.js';
+import { enemyContact, enemyProjectileHit } from './enemy.js';
 import { createRoomBoss, createRoomEnemy, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
@@ -118,9 +113,9 @@ export class Game {
     this.bullets = this.bullets.filter((b) => b.life > 0);
     this.enemies = this.enemies.filter((e) => e.hp > 0);
 
-    // 5. Enemies chase; contact hurts the player (once per invincible window).
+    // 5. Update enemies and collect their shots; contact can also hurt the player.
     for (const enemy of this.enemies) {
-      for (const shot of updateRoomEnemy(enemy, this.player, this.blocks, dt)) this.bullets.push(shot);
+      this.bullets.push(...updateRoomEnemy(enemy, this.player, this.blocks, dt));
     }
     if (this.player.invincible <= 0) {
       for (const enemy of this.enemies) {
@@ -138,7 +133,7 @@ export class Game {
     // 6. Enemy bullets hit the player.
     if (this.player.invincible <= 0) {
       for (const bullet of this.bullets) {
-        if (bullet.enemy && hits(bullet, this.player)) {
+        if (enemyProjectileHit(bullet, this.player)) {
           this.hurtPlayer(bullet.damage);
           bullet.life = 0;
           break;
@@ -168,13 +163,13 @@ export class Game {
       this.cleared = true;
     }
 
-    // Defeating the winter boss ends the run.
+    // The last room ends the run when its boss is defeated.
     if (this.roomIndex === LAST_ROOM_INDEX && this.boss && this.cleared) {
       this.state = 'victory';
       this.message = 'The seasons return! Press R to play again';
       return;
     }
-    // Cleared rooms open the exit to the next encounter.
+    // The exit is enabled after the encounter is cleared.
     if (this.cleared) {
       const exit = ROOM_LAYOUTS[this.roomIndex].exit;
       if (exit && touchesExit(this.player, exit)) {
