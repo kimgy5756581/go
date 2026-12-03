@@ -2,7 +2,7 @@
 // Each owner draws their own things. Until Member 1's drawPlayer exists,
 // the player is a simple circle drawn here.
 import { WIDTH, HEIGHT } from './game.js';
-import { drawRoom, itemBob } from './rooms.js';
+import { drawRoom, drawItemLabels, itemLabelColor } from './rooms.js';
 import { ITEMS } from './items.js';
 import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
 
@@ -12,34 +12,15 @@ const COLORS = {
   player: '#f3e9d2',
 };
 
-// Item label/toast colors, matching each sprite's glow (rooms.js).
-const ITEM_LABEL_COLOR = {
-  'repair-kit': '#7ddc8a',
-  'power-cell': '#ffd94d',
-  'rapid-core': '#6fd6ff',
-};
 
 export function drawGame(ctx, game) {
   // 1. Room (floor, walls, exit, log, items). The room draws its own
   // things; render.js only sets the order (common rules section 3).
   drawRoom(ctx, { roomIndex: game.roomIndex, cleared: game.cleared, logsFound: [], items: game.items }, game.seconds);
 
-  // 1.5. Item labels: each item's effect floats above it, so the player
-  // knows what it does before walking over it.
-  for (const item of game.items || []) {
-    if (item.taken) continue;
-    const def = ITEMS.find((it) => it.id === item.id);
-    if (!def) continue;
-    const y = item.y + itemBob(item, game.seconds) - 24;
-    ctx.font = 'bold 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(20, 24, 20, 0.85)';
-    ctx.strokeText(def.label, item.x, y);
-    ctx.fillStyle = ITEM_LABEL_COLOR[item.id] || '#ffffff';
-    ctx.fillText(def.label, item.x, y);
-    ctx.textAlign = 'left';
-  }
+  // 1.5. Item labels: each item's effect floats above it (drawn by
+  // rooms.js, which owns the items; render.js only sets the order).
+  drawItemLabels(ctx, game.items, game.seconds);
 
   // 2. Enemies and the boss.
   for (const enemy of game.enemies) drawRoomEnemy(ctx, enemy, game.seconds);
@@ -80,7 +61,7 @@ export function drawGame(ctx, game) {
       ctx.globalAlpha = alpha;
       ctx.fillStyle = 'rgba(18, 22, 18, 0.82)';
       ctx.fillRect((WIDTH - w) / 2, 44, w, 30);
-      ctx.fillStyle = ITEM_LABEL_COLOR[def.id] || '#ffffff';
+      ctx.fillStyle = itemLabelColor(def.id);
       ctx.textAlign = 'center';
       ctx.fillText(text, WIDTH / 2, 64);
       ctx.textAlign = 'left';

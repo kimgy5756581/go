@@ -10,6 +10,8 @@
 // 매번 그리는 걸 피하기 위해). 테스트 환경(document 없음)에서는 매번 직접 그린다.
 
 // 화면 960x540. 플레이 영역(벽 안쪽): x 40~920, y 48~492.
+import { ITEMS } from './items.js';
+
 export const PLAY_AREA = { x: 40, y: 48, w: 880, h: 444 };
 
 // 방 순서: 스토리 순서대로 고정. 계절마다 잡몹존 1개 + 보스방 1개씩, 2개씩 4계절 = 총 8개 방.
@@ -767,6 +769,31 @@ function drawItem(ctx, item, seconds) {
       ctx.fillStyle = color;
       ctx.fillRect(ox + c * CELL, oy + r * CELL, CELL, CELL);
     }
+  }
+}
+
+// 아이템 라벨 색: 스프라이트 glow와 같은 색을 쓴다(두 곳에 적지 않는다, 2.5절).
+export function itemLabelColor(id) {
+  const sprite = ITEM_SPRITES[id];
+  return sprite ? `rgb(${sprite.glow})` : '#ffffff';
+}
+
+// 아이템 효과 라벨: 머리 위에 효과를 띄워 줍기 전에 알 수 있게 한다.
+// render.js는 순서만 정하고 이 함수를 부른다(공통 규칙 3절).
+export function drawItemLabels(ctx, items, seconds) {
+  for (const item of items || []) {
+    if (item.taken) continue;
+    const def = ITEMS.find((it) => it.id === item.id);
+    if (!def) continue;
+    const y = item.y + itemBob(item, seconds) - 24;
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(20, 24, 20, 0.85)';
+    ctx.strokeText(def.label, item.x, y);
+    ctx.fillStyle = itemLabelColor(item.id);
+    ctx.fillText(def.label, item.x, y);
+    ctx.textAlign = 'left';
   }
 }
 
