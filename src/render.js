@@ -1,14 +1,13 @@
 // Draw order only (common rules section 3, Member 4).
-// Each owner draws their own things. Until Member 1's drawPlayer exists,
-// the player is a simple circle drawn here.
+// Each owner draws their own things; render.js only sets the order.
 import { WIDTH, HEIGHT } from './game.js';
 import { drawRoom } from './rooms.js';
 import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
+import { drawPlayer } from './player.js';
 
 const COLORS = {
   bullet: '#f2c14e',
   enemyBullet: '#e86a6a',
-  player: '#f3e9d2',
 };
 
 export function drawGame(ctx, game) {
@@ -26,12 +25,8 @@ export function drawGame(ctx, game) {
     fillCircle(ctx, bullet.x, bullet.y, bullet.r);
   }
 
-  // 4. Player (temporary circle until drawPlayer arrives; blinks while invincible).
-  const { player } = game;
-  if (!(player.invincible > 0 && Math.floor(game.seconds * 10) % 2 === 0)) {
-    ctx.fillStyle = COLORS.player;
-    fillCircle(ctx, player.x, player.y, player.r);
-  }
+  // 4. Player (Member 1's drawPlayer; it also blinks while invincible).
+  drawPlayer(ctx, game.player, game.seconds);
 
   // 5. Boss health bar, above the play area.
   if (game.boss && game.boss.hp > 0) {
