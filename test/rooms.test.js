@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROOM_LAYOUTS, PLAY_AREA, roomLayout, roomBlocks, spawnPosition, drawRoom } from '../src/rooms.js';
+import { ROOM_LAYOUTS, PLAY_AREA, roomLayout, roomBlocks, spawnPosition, drawRoom, drawItemLabels, itemLabelColor } from '../src/rooms.js';
 
 // 고정 시드 난수. 같은 시드면 같은 수열이 나온다.
 function mulberry32(seed) {
@@ -202,4 +202,23 @@ test('drawRoom: 봄 바닥은 밝은 연두색이고, 개울 물과 벚꽃나무
   // 벚꽃나무 줄기 색이 나무 블록 안에 그려진다.
   assert.ok(room1.some(([c, x, y]) => c === '#6b4a2a' && x >= 410 && x < 550 && y >= 205 && y < 335),
     'cherry tree trunk not drawn');
+});
+
+test('drawItemLabels: 안 먹은 아이템만 효과 라벨을 그리고, 색은 스프라이트 glow와 같다', () => {
+  const texts = [];
+  const ctx = {
+    fillStyle: '', font: '', textAlign: '', lineWidth: 0, strokeStyle: '',
+    fillText(text, x, y) { texts.push([this.fillStyle, text, x, y]); },
+    strokeText() {},
+  };
+  const items = [
+    { id: 'repair-kit', x: 480, y: 110, taken: false },
+    { id: 'power-cell', x: 480, y: 430, taken: true },
+    { id: 'rapid-core', x: 480, y: 160, taken: false },
+  ];
+  drawItemLabels(ctx, items, 0);
+  assert.ok(texts.some(([s, t]) => t === '+40 HP' && s === 'rgb(125, 220, 138)'), 'repair-kit label missing');
+  assert.ok(texts.some(([s, t]) => t === 'Fire x0.8' && s === 'rgb(111, 214, 255)'), 'rapid-core label missing');
+  assert.ok(!texts.some(([, t]) => t === '+8 damage'), 'taken item label still drawn');
+  assert.equal(itemLabelColor('nope'), '#ffffff');
 });
