@@ -80,8 +80,8 @@ export const ROOM_LAYOUTS = [
     boss: null,
     spawn: { x: 110, y: 270 },
     exit: { x: 884, y: 230, w: 36, h: 80 },
-    // 스승의 기록 4번. 텍스트는 story.js.
-    log: { id: 4, x: 820, y: 110 },
+    // 스승의 기록 2번(여름). 텍스트는 story.js.
+    log: { id: 2, x: 820, y: 110 },
     // 신속 코어 첫 등장 자리. 수리 키트와 함께.
     itemSpots: [
       { id: 'rapid-core', x: 480, y: 160 },
@@ -123,8 +123,8 @@ export const ROOM_LAYOUTS = [
     boss: null,
     spawn: { x: 110, y: 270 },
     exit: { x: 884, y: 230, w: 36, h: 80 },
-    // 스승의 기록 2번. 텍스트는 story.js.
-    log: { id: 2, x: 820, y: 110 },
+    // 스승의 기록 3번. 텍스트는 story.js.
+    log: { id: 3, x: 820, y: 110 },
     itemSpots: [
       { id: 'power-cell', x: 480, y: 110 },
       { id: 'repair-kit', x: 480, y: 430 },
@@ -193,8 +193,8 @@ export const ROOM_LAYOUTS = [
     spawn: { x: 110, y: 270 },
     // TODO: 임시 출구. 겨울 보스가 만들어지면 출구를 없애고 승리 조건을 보스 처치로 바꾼다.
     exit: { x: 884, y: 230, w: 36, h: 80 },
-    // 스승의 기록 3번. 텍스트는 story.js.
-    log: { id: 3, x: 820, y: 110 },
+    // 스승의 기록 4번(마지막). 텍스트는 story.js.
+    log: { id: 4, x: 820, y: 110 },
     itemSpots: [],
     // 빈 보스방. 위·아래 얼음 벽 4개 + 좌·우 기둥 2개. 가운데가 결투장이다.
     blocks: [
