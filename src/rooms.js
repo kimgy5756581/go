@@ -188,12 +188,12 @@ export const ROOM_LAYOUTS = [
     season: 'winter',
     musicId: 'winter-boss',
     enemyCount: 0,
-    boss: null, // 겨울 보스는 아직 없음. 가운데는 비워 둔다.
+    boss: null, // 겨울 보스는 game.js가 계절로 생성한다(createRoomBoss). 가운데는 비워 둔다.
     spawn: { x: 110, y: 270 },
-    // TODO: 임시 출구. 겨울 보스가 만들어지면 출구를 없애고 승리 조건을 보스 처치로 바꾼다.
-    exit: { x: 884, y: 230, w: 36, h: 80 },
-    // 스승의 기록 3번. 텍스트는 story.js.
-    log: { id: 3, x: 820, y: 110 },
+    // 출구 없음. 겨울 보스를 잡으면 기록이 활성화되고, 기록이 엔딩으로 이어진다(#56).
+    exit: null,
+    // 스승의 기록 4번(마지막). 방을 비우면 빛기둥과 함께 활성화된다(#56). 텍스트는 story.js.
+    log: { id: 4, x: 820, y: 110, final: true },
     itemSpots: [],
     // 빈 보스방. 위·아래 얼음 벽 4개 + 좌·우 기둥 2개. 가운데가 결투장이다.
     blocks: [
@@ -818,34 +818,62 @@ const RECORD_STAR = [
   '....O....',
 ];
 const RECORD_STAR_PALETTE = { O: '#2b2f36', G: '#ffd94d', W: '#fffbe8' };
+const RECORD_STAR_PALETTE_OFF = { O: '#3a4149', G: '#7d8794', W: '#aeb8c2' };
 
-function drawRecordStar(ctx, x, y, seconds) {
+// mode: 'inactive'(방을 비우기 전, 잠든 기록) | 'normal'(점화된 기록) | 'activated'(빛기둥이 솟는 마지막 기록)
+function drawRecordStar(ctx, x, y, seconds, mode = 'normal') {
   const cell = 3;
-  const bob = Math.round(Math.sin(seconds * 2) * 2);
+  const inactive = mode === 'inactive';
+  const palette = inactive ? RECORD_STAR_PALETTE_OFF : RECORD_STAR_PALETTE;
+  const bob = inactive ? 0 : Math.round(Math.sin(seconds * 2) * 2);
   const twinkle = Math.sin(seconds * 4) > 0;
+  // 활성화: 빛기둥 + 기둥 속으로 떠오르는 빛 알갱이
+  if (mode === 'activated') {
+    const gp = 0.5 + 0.5 * Math.sin(seconds * 2.4);
+    for (let i = 3; i >= 1; i--) {
+      const w = 10 + i * 7 + gp * 3;
+      ctx.fillStyle = `rgba(255, 236, 170, ${0.05 + (3 - i) * 0.04 + gp * 0.03})`;
+      ctx.fillRect(x - w / 2, y - 150, w, 150);
+    }
+    for (let i = 0; i < 8; i++) {
+      const yy = y - ((seconds * 30 + i * 19) % 140);
+      const xx = x + Math.sin(seconds * 2 + i * 2.4) * 7;
+      const alpha = 0.3 + 0.6 * Math.abs(Math.sin(seconds * 2 + i * 1.7));
+      ctx.fillStyle = `rgba(255, 246, 200, ${alpha})`;
+      ctx.fillRect(xx - 1, yy - 1, 2, 2);
+    }
+  }
   // 바닥 그림자
   ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
   ctx.fillRect(x - 11, y + 15, 22, 4);
-  // 금빛 번짐
-  const pulse = 0.5 + 0.5 * Math.sin(seconds * 2.2);
-  for (let i = 3; i >= 1; i--) {
-    const size = 27 + i * 7 + Math.round(pulse * 5);
-    ctx.fillStyle = `rgba(255, 217, 77, ${0.05 + (3 - i) * 0.045 + pulse * 0.04})`;
-    ctx.fillRect(x - size / 2, y + bob - size / 2, size, size);
+  // 빛 번짐: 비활성은 희미한 회색 숨결, 그 외는 금빛
+  if (inactive) {
+    const pulse = 0.5 + 0.5 * Math.sin(seconds * 1.1);
+    ctx.fillStyle = `rgba(150, 165, 185, ${0.05 + pulse * 0.04})`;
+    ctx.fillRect(x - 17, y - 17, 34, 34);
+  } else {
+    const pulse = 0.5 + 0.5 * Math.sin(seconds * 2.2);
+    for (let i = 3; i >= 1; i--) {
+      const size = 27 + i * 7 + Math.round(pulse * 5);
+      ctx.fillStyle = `rgba(255, 217, 77, ${0.05 + (3 - i) * 0.045 + pulse * 0.04})`;
+      ctx.fillRect(x - size / 2, y + bob - size / 2, size, size);
+    }
   }
-  // 별 본체: 반짝일 때 끝 픽셀이 꺼진다
+  // 별 본체: 반짝일 때 끝 픽셀이 꺼지고, 비활성은 끝이 계속 꺼져 있다
   const ox = x - (9 * cell) / 2;
   const oy = y + bob - (9 * cell) / 2;
   for (let r = 0; r < RECORD_STAR.length; r++) {
     for (let c = 0; c < RECORD_STAR[r].length; c++) {
-      const color = RECORD_STAR_PALETTE[RECORD_STAR[r][c]];
+      const color = palette[RECORD_STAR[r][c]];
       if (!color) continue;
       const isTip = (r === 0 && c === 4) || (r === 8 && c === 4) || (r === 4 && c === 0) || (r === 4 && c === 8);
+      if (inactive && isTip) continue;
       if (!twinkle && isTip) continue;
       ctx.fillStyle = color;
       ctx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
     }
   }
+  if (inactive) return;
   // 작은 반짝임
   const spots = [[-20, -16, 0], [18, -12, 2.1], [14, 18, 4.2], [-16, 14, 1.2]];
   for (const [dx, dy, phase] of spots) {
@@ -977,8 +1005,10 @@ export function drawRoom(ctx, game = {}, seconds = 0) {
   }
 
   // 스승의 기록 조각: 금빛 반짝이는 별. 아직 읽지 않았을 때만 보인다.
+  // 기록은 방을 비우기 전에는 잠들어 있고, 비우면 점화된다. 마지막 기록(final)은 빛기둥까지 솟는다(#56).
   if (layout.log && !(game.logsFound || []).includes(layout.log.id)) {
-    drawRecordStar(ctx, layout.log.x, layout.log.y, seconds);
+    const mode = !game.cleared ? 'inactive' : (layout.log.final ? 'activated' : 'normal');
+    drawRecordStar(ctx, layout.log.x, layout.log.y, seconds, mode);
   }
 
   // 아이템: 아직 바닥에 있는 것만 그린다. 먹은 자리는 표시도 남기지 않는다.
