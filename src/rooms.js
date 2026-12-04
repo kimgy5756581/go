@@ -82,8 +82,8 @@ export const ROOM_LAYOUTS = [
     boss: null,
     spawn: { x: 110, y: 270 },
     exit: { x: 884, y: 230, w: 36, h: 80 },
-    // 스승의 기록 4번. 텍스트는 story.js.
-    log: { id: 4, x: 820, y: 110 },
+    // 스승의 기록 2번(여름). 텍스트는 story.js.
+    log: { id: 2, x: 820, y: 110 },
     // 신속 코어 첫 등장 자리. 수리 키트와 함께.
     itemSpots: [
       { id: 'rapid-core', x: 480, y: 160 },
@@ -125,8 +125,8 @@ export const ROOM_LAYOUTS = [
     boss: null,
     spawn: { x: 110, y: 270 },
     exit: { x: 884, y: 230, w: 36, h: 80 },
-    // 스승의 기록 2번. 텍스트는 story.js.
-    log: { id: 2, x: 820, y: 110 },
+    // 스승의 기록 3번. 텍스트는 story.js.
+    log: { id: 3, x: 820, y: 110 },
     itemSpots: [
       { id: 'power-cell', x: 480, y: 110 },
       { id: 'repair-kit', x: 480, y: 430 },
@@ -195,8 +195,8 @@ export const ROOM_LAYOUTS = [
     spawn: { x: 110, y: 270 },
     // 출구 없음. 겨울 보스를 잡으면 기록이 활성화되고, 기록이 엔딩으로 이어진다(#56).
     exit: null,
-    // 스승의 기록 3번(마지막). 보스를 잡기 전에는 비활성 상태로 잠들어 있다. 텍스트는 story.js.
-    log: { id: 3, x: 820, y: 110, activateOnClear: true },
+    // 스승의 기록 4번(마지막). 보스를 잡기 전에는 비활성 상태로 잠들어 있다. 텍스트는 story.js.
+    log: { id: 4, x: 820, y: 110, final: true },
     itemSpots: [],
     // 빈 보스방. 위·아래 얼음 벽 4개 + 좌·우 기둥 2개. 가운데가 결투장이다.
     blocks: [
