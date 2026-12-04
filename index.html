@@ -7,12 +7,17 @@
     <title>고장 난 계절</title>
     <style>
         :root {
-            --night: #1e1626;    /* page background, deep plum */
+            --night: #1e1626;
+            /* page background, deep plum */
             --veil: rgba(30, 22, 38, 0.86);
-            --cream: #f3e9d2;    /* main text, same as the player stand-in */
-            --blossom: #eaa7bf;  /* spring: start button */
-            --leaf: #8cc084;     /* spring: health bar */
-            --ink: #2a1d2c;      /* text on the button */
+            --cream: #f3e9d2;
+            /* main text, same as the player stand-in */
+            --blossom: #eaa7bf;
+            /* spring: start button */
+            --leaf: #8cc084;
+            /* spring: health bar */
+            --ink: #2a1d2c;
+            /* text on the button */
         }
 
         [hidden] {
@@ -106,7 +111,8 @@
             border-radius: 0.6em;
             background: rgba(30, 22, 38, 0.94);
             line-height: 1.7;
-            word-break: keep-all; /* wrap Korean at word boundaries */
+            word-break: keep-all;
+            /* wrap Korean at word boundaries */
         }
 
         #log-title {
@@ -117,6 +123,8 @@
 
         #log-body {
             margin: 0;
+            white-space: pre-line;
+            /* the \n before the signature starts a new line */
         }
 
         .log-close {
@@ -178,12 +186,15 @@
 
 <body>
     <div class="stage">
-        <canvas id="game" width="960" height="540" aria-label="Game screen. WASD to move, mouse to aim and fire."></canvas>
+        <canvas id="game" width="960" height="540"
+            aria-label="Game screen. WASD to move, mouse to aim and fire."></canvas>
 
         <div id="hud" hidden>
             <div class="hp">
                 <span>체력</span>
-                <div class="hp-track"><div id="hp-fill"></div></div>
+                <div class="hp-track">
+                    <div id="hp-fill"></div>
+                </div>
                 <span id="hp-text"></span>
             </div>
             <div class="hud-right">

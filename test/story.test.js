@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { STORY_LOGS, storyFor } from '../src/story.js';
 import { ROOM_LAYOUTS } from '../src/rooms.js';
 
-test('there are exactly three teacher records', () => {
-  assert.equal(STORY_LOGS.length, 3);
+test('there is one teacher record for each season', () => {
+  assert.equal(STORY_LOGS.length, 4);
 });
 
 test('each record has a title and a body short enough for one screen', () => {
@@ -12,6 +12,13 @@ test('each record has a title and a body short enough for one screen', () => {
     assert.ok(title.trim().length > 0, 'empty title');
     assert.ok(body.trim().length > 0, `empty body: ${title}`);
     assert.ok(body.length <= 140, `too long to fit on one screen: ${title}`);
+  }
+});
+
+test('every record is a letter signed by Teacher Maven', () => {
+  for (const [title, body] of STORY_LOGS) {
+    assert.ok(body.startsWith('수아에게.'), `should start with the greeting: ${title}`);
+    assert.ok(body.endsWith('\n-메이븐 선생님'), `should end with the signature: ${title}`);
   }
 });
 
@@ -23,5 +30,5 @@ test('every record placed in a room has text', () => {
 
 test('storyFor returns null for ids with no record', () => {
   assert.equal(storyFor(0), null);
-  assert.equal(storyFor(4), null);
+  assert.equal(storyFor(5), null);
 });
