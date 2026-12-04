@@ -5,7 +5,7 @@ import { monsterPose, idleBossFrame } from './monster-animation.js';
 const sprite = typeof Image === 'function' ? new Image() : null;
 if (sprite) sprite.src = new URL('../assets/boss/boss_front_idle_1.png', import.meta.url).href;
 
-const MAX_HP = 360;
+const MAX_HP = 540;
 
 export function createBoss() {
   return { kind: 'boss', season: 'spring', phase: 'ready', attackIndex: 0, angle: 0, x: 740, y: 270, r: 48, hp: MAX_HP, maxHp: MAX_HP,

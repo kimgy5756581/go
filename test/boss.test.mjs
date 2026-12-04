@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBoss, updateBoss } from '../src/boss.js';
 
-test('the boss starts with 360 HP and an opening delay', () => {
+test('the boss starts with 540 HP and an opening delay', () => {
   const boss = createBoss();
   assert.equal(boss.kind, 'boss');
-  assert.equal(boss.hp, 360);
+  assert.equal(boss.hp, 540);
   assert.equal(boss.maxHp, boss.hp);
   assert.deepEqual(updateBoss(boss, 0.5), []);
 });

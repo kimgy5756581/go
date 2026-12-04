@@ -16,7 +16,7 @@ function monsterSprite(entity) {
   return sprites.get(key);
 }
 
-import { blocked } from './logic.js';
+import { blocked, PLAY_AREA } from './logic.js';
 import { makeProjectile } from './projectile.js';
 import { createEnemy, drawEnemy, updateEnemy } from './enemy.js';
 import { createBoss, drawBoss, updateBoss } from './boss.js';
@@ -35,11 +35,70 @@ export function createRoomEnemy(season, index, x, y, room) {
 }
 
 export function createRoomBoss(season) {
-  if (season === 'spring') return createBoss();
+  const encounter = { nextSummon: 0, reinforcements: [] };
+  if (season === 'spring') return { ...createBoss(), ...encounter };
   const profile = LOADOUTS[season]?.boss;
   if (!profile) return null;
   return { kind: 'boss', season, x: 500, y: 270, r: 42, hp: profile.hp, maxHp: profile.hp,
-    flash: 0, cooldown: profile.interval, phase: 'ready', attackIndex: 0, angle: 0, volley: 0, profile };
+    flash: 0, cooldown: profile.interval, phase: 'ready', attackIndex: 0, angle: 0, volley: 0,
+    profile, ...encounter };
+}
+
+function isBossShielded(boss) {
+  return boss.reinforcements.some(enemy => enemy.hp > 0);
+}
+
+// Prefer positions near the boss while keeping the normal spawn distance from the player.
+function reinforcementPosition(enemy, boss, player, blocks, reinforcements) {
+  const { x, y, w, h } = PLAY_AREA;
+  const { r } = enemy;
+  const spacing = 32;
+  let best = null;
+  let bestCost = Infinity;
+  for (let cy = y + spacing / 2; cy < y + h; cy += spacing) {
+    for (let cx = x + spacing / 2; cx < x + w; cx += spacing) {
+      if (blocked(cx, cy, r, blocks)) continue;
+      const bossDistance = Math.hypot(cx - boss.x, cy - boss.y);
+      const playerDistance = Math.hypot(cx - player.x, cy - player.y);
+      if (bossDistance < boss.r + r + 16 || playerDistance < player.r + r + 16) continue;
+      if (reinforcements.some(other => Math.hypot(cx - other.x, cy - other.y) < r + other.r + 24)) continue;
+      const cost = Math.abs(bossDistance - 148) + Math.max(0, 230 - playerDistance) * 8;
+      if (cost < bestCost) {
+        best = { x: cx, y: cy };
+        bestCost = cost;
+      }
+    }
+  }
+  return best;
+}
+
+export function damageRoomBoss(boss, damage, player, blocks, room) {
+  if (isBossShielded(boss)) return [];
+
+  const { groups, reinforcements } = LOADOUTS[boss.season];
+  const wave = reinforcements[boss.nextSummon];
+  const threshold = wave ? Math.ceil(boss.maxHp * (reinforcements.length - boss.nextSummon) /
+    (reinforcements.length + 1)) : 0;
+  // Discard excess damage so multiple hits cannot skip a wave.
+  boss.hp = Math.max(threshold, boss.hp - damage);
+  boss.flash = 0.15;
+  if (!wave || boss.hp > threshold) return [];
+
+  boss.reinforcements = [];
+  for (const role of wave) {
+    const group = groups.find(group => group.role === role);
+    const enemy = createRoomEnemy(boss.season, group.until - 1, 0, 0, room);
+    const position = reinforcementPosition(enemy, boss, player, blocks, boss.reinforcements);
+    if (!position) continue;
+    Object.assign(enemy, position);
+    boss.reinforcements.push(enemy);
+  }
+  boss.nextSummon++;
+  boss.phase = 'ready';
+  boss.attack = null;
+  boss.cooldown = 0.9;
+  boss.flash = 0;
+  return boss.reinforcements;
 }
 
 // Small, axis-separated steps let pursuing enemies slide and stop charges at walls.
@@ -145,6 +204,7 @@ export function updateRoomEnemy(enemy, player, blocks, dt) {
 }
 
 export function updateRoomBoss(boss, player, blocks, dt) {
+  if (isBossShielded(boss)) return [];
   return updateBoss(boss, dt, player, blocks);
 }
 
@@ -155,8 +215,30 @@ export function drawRoomEnemy(ctx, entity, seconds) {
 
 export function drawRoomBoss(ctx, entity, seconds) {
   drawBossWarning(ctx, entity);
-  if (!entity.profile) return drawBoss(ctx, entity, seconds);
-  drawSeasonMonster(ctx, entity, seconds);
+  if (entity.profile) drawSeasonMonster(ctx, entity, seconds);
+  else drawBoss(ctx, entity, seconds);
+  if (!isBossShielded(entity)) return;
+
+  const radius = entity.r * 1.55;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(entity.x, entity.y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(130, 214, 255, 0.2)';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#a8e8ff';
+  ctx.stroke();
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.strokeStyle = '#182733';
+  ctx.fillStyle = '#e4f8ff';
+  const label = 'Shielded: defeat the summoned enemies';
+  const halfWidth = ctx.measureText(label).width / 2;
+  const labelX = Math.max(PLAY_AREA.x + halfWidth, Math.min(entity.x, PLAY_AREA.x + PLAY_AREA.w - halfWidth));
+  const labelY = Math.max(PLAY_AREA.y + 18, entity.y - radius - 8);
+  ctx.strokeText(label, labelX, labelY);
+  ctx.fillText(label, labelX, labelY);
+  ctx.restore();
 }
 
 function drawSeasonMonster(ctx, entity, seconds) {
