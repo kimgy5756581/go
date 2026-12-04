@@ -35,10 +35,13 @@ function lanes(player, axis, reverse, count, speed, damage, gap = 64) {
     : (reverse ? y + h - EDGE_INSET : y + EDGE_INSET);
   const angle = horizontal ? (reverse ? Math.PI : 0) : (reverse ? -Math.PI / 2 : Math.PI / 2);
   const positions = Array.from({ length: count }, (_, i) => start + (i + 0.5) * span / count);
+  const oppositeEdge = horizontal ? (reverse ? x : x + w) : (reverse ? y : y + h);
   return positions.filter(position => Math.abs(position - target) >= gap)
-    .map(position => horizontal
-      ? shot(origin, position, angle, speed, damage)
-      : shot(position, origin, angle, speed, damage));
+    .map(position => ({
+      ...shot(horizontal ? origin : position, horizontal ? position : origin, angle, speed, damage),
+      laneEndX: horizontal ? oppositeEdge : position,
+      laneEndY: horizontal ? position : oppositeEdge,
+    }));
 }
 
 function chargeDistance(boss, angle, blocks, distance) {
@@ -151,4 +154,36 @@ export function updateSeasonBoss(boss, player, blocks, dt) {
   boss.phase = 'warning';
   boss.cooldown = pattern.warning;
   return [];
+}
+
+export function drawChargeCue(ctx, entity, distance, width = 3) {
+  ctx.save();
+  ctx.strokeStyle = '#ff6666';
+  ctx.lineWidth = width;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(entity.x, entity.y);
+  ctx.lineTo(entity.x + Math.cos(entity.angle) * distance, entity.y + Math.sin(entity.angle) * distance);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawBossAttackCue(ctx, boss) {
+  if (boss.hp <= 0 || (boss.phase !== 'warning' && boss.phase !== 'volley')) return;
+  const attack = boss.attack;
+  if (attack.charge) return drawChargeCue(ctx, boss, attack.remainingDistance, 5);
+
+  const lanes = attack.waves[attack.nextWave].filter(shot => shot.laneEndX !== undefined);
+  if (lanes.length === 0) return;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 220, 130, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  for (const { x, y, laneEndX, laneEndY } of lanes) {
+    ctx.moveTo(x, y);
+    ctx.lineTo(laneEndX, laneEndY);
+  }
+  ctx.stroke();
+  ctx.restore();
 }

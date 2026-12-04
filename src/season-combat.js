@@ -1,8 +1,15 @@
 import { monsterPose, idleBossFrame } from './monster-animation.js';
+import { drawBossAttackCue, drawChargeCue } from './boss-patterns.js';
+import { blocked, PLAY_AREA } from './logic.js';
+import { makeProjectile } from './projectile.js';
+import { createEnemy, drawEnemy, updateEnemy, ENEMY_DRAW_SCALE } from './enemy.js';
+import { createBoss, drawBoss, updateBoss } from './boss.js';
+import { LOADOUTS } from './season-loadouts.js';
 
 const sprites = new Map();
-const ENEMY_DRAW_SIZE = 44 * 1.5;
+const ENEMY_DRAW_SIZE = 44 * ENEMY_DRAW_SCALE;
 const BOSS_DRAW_SIZE = 144 * 2;
+const REINFORCEMENT_SPACING = 66;
 const SUMMON_WAVES = 2;
 const SUMMONS_PER_ROLE = 2;
 
@@ -18,12 +25,6 @@ function monsterSprite(entity) {
   }
   return sprites.get(key);
 }
-
-import { blocked, PLAY_AREA } from './logic.js';
-import { makeProjectile } from './projectile.js';
-import { createEnemy, drawEnemy, updateEnemy } from './enemy.js';
-import { createBoss, drawBoss, updateBoss } from './boss.js';
-import { LOADOUTS } from './season-loadouts.js';
 
 export function createRoomEnemy(season, index, x, y, room) {
   const group = LOADOUTS[season]?.groups.find(group => index < group.until);
@@ -64,7 +65,7 @@ function reinforcementPosition(enemy, boss, player, blocks, reinforcements) {
       const bossDistance = Math.hypot(cx - boss.x, cy - boss.y);
       const playerDistance = Math.hypot(cx - player.x, cy - player.y);
       if (bossDistance < boss.r + r + 16 || playerDistance < player.r + r + 16) continue;
-      if (reinforcements.some(other => Math.hypot(cx - other.x, cy - other.y) < ENEMY_DRAW_SIZE)) continue;
+      if (reinforcements.some(other => Math.hypot(cx - other.x, cy - other.y) < REINFORCEMENT_SPACING)) continue;
       const playerPenalty = playerDistance < 230 ? w + h + (230 - playerDistance) : 0;
       const cost = Math.abs(bossDistance - 204) + playerPenalty;
       if (cost < bestCost) {
@@ -210,11 +211,15 @@ export function updateRoomBoss(boss, player, blocks, dt) {
 export function drawRoomEnemy(ctx, entity, seconds) {
   if (!entity.profile) return drawEnemy(ctx, entity, seconds);
   drawSeasonMonster(ctx, entity, seconds);
+  if (entity.hp > 0 && entity.profile.role === 'assassin' && entity.phase === 'warning') {
+    drawChargeCue(ctx, entity, entity.profile.speed * entity.profile.duration);
+  }
 }
 
 export function drawRoomBoss(ctx, entity, seconds) {
   if (entity.profile) drawSeasonMonster(ctx, entity, seconds);
   else drawBoss(ctx, entity, seconds);
+  drawBossAttackCue(ctx, entity);
   if (!isBossShielded(entity)) return;
 
   const radius = entity.profile ? BOSS_DRAW_SIZE / 2 + 6 : entity.r * 2.6;
@@ -258,7 +263,7 @@ function drawSeasonMonster(ctx, entity, seconds) {
     ctx.restore();
     return;
   }
-  const scale = isBoss ? 2 : 1.5;
+  const scale = isBoss ? 2 : ENEMY_DRAW_SCALE;
   ctx.scale(scale, scale);
   ctx.fillStyle = entity.flash > 0 ? '#fff5d8' : profile.color;
   ctx.strokeStyle = '#162127';
