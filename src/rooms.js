@@ -909,8 +909,8 @@ function drawPortal(ctx, exit, open, seconds) {
     const rx = R * (0.55 + 0.45 * portalRandom(i, 1));
     const ry = R * (0.3 + 0.7 * portalRandom(i, 2));
     const dir = portalRandom(i, 4) > 0.35 ? 1 : -1;
-    const rot = portalRandom(i, 3) * Math.PI + seconds * (0.05 + 0.14 * portalRandom(i, 5)) * dir * speed + seconds * 0.12 * speed;
-    const u0 = portalRandom(i, 6) * Math.PI * 2 + seconds * 0.25 * dir * speed;
+    const rot = portalRandom(i, 3) * Math.PI + seconds * (0.3 + 0.5 * portalRandom(i, 5)) * dir * speed + seconds * 0.7 * speed;
+    const u0 = portalRandom(i, 6) * Math.PI * 2 + seconds * 1.1 * dir * speed;
     const span = 1.6 + 2.6 * portalRandom(i, 7);
     const baseAlpha = (open ? 0.35 : 0.22) + 0.5 * portalRandom(i, 8);
     const steps = Math.max(8, Math.floor((span * Math.max(rx, ry)) / 1.6));
