@@ -5,10 +5,15 @@ import { drawRoom } from './rooms.js';
 import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
 import { drawPlayer } from './player.js';
 
-const COLORS = {
-  bullet: '#f2c14e',
-  enemyBullet: '#e86a6a',
+// Bullet looks (#42). Only the drawing gets bigger: the hitbox is bullet.r,
+// set in projectile.js (Member 1), and stays the same.
+const BULLET_STYLE = {
+  fire: { glow: '255, 140, 30', edge: '#ff6a00', core: '#ffe066' },  // player shots
+  ice: { glow: '70, 190, 255', edge: '#1e90ff', core: '#e8fbff' },   // enemy shots
 };
+const BULLET_SCALE = 2;    // drawn core radius = hitbox radius x 2
+const GLOW_SCALE = 2.2;    // glow radius = core radius x 2.2
+const TAIL_SECONDS = 0.03; // tail length = distance the bullet flies in 0.03 s
 
 export function drawGame(ctx, game) {
   // 1. Room (floor, walls, exit, log, items). The room draws its own
@@ -19,11 +24,8 @@ export function drawGame(ctx, game) {
   for (const enemy of game.enemies) drawRoomEnemy(ctx, enemy, game.seconds);
   if (game.boss) drawRoomBoss(ctx, game.boss, game.seconds);
 
-  // 3. Bullets: player shots in gold, enemy shots in red.
-  for (const bullet of game.bullets) {
-    ctx.fillStyle = bullet.enemy ? COLORS.enemyBullet : COLORS.bullet;
-    fillCircle(ctx, bullet.x, bullet.y, bullet.r);
-  }
+  // 3. Bullets: player shots as fireballs, enemy shots as iceballs (#42).
+  for (const bullet of game.bullets) drawBullet(ctx, bullet);
 
   // 4. Player (Member 1's drawPlayer; it also blinks while invincible).
   drawPlayer(ctx, game.player, game.seconds);
@@ -46,6 +48,40 @@ export function drawGame(ctx, game) {
     ctx.fillText(game.message, WIDTH / 2, HEIGHT / 2);
     ctx.textAlign = 'left';
   }
+}
+
+// One bullet: a soft glow, a tail behind it, a bright core with a darker edge.
+// Exported for tests. It never changes the bullet itself.
+export function drawBullet(ctx, bullet) {
+  const style = bullet.enemy ? BULLET_STYLE.ice : BULLET_STYLE.fire;
+  const core = bullet.r * BULLET_SCALE;
+  const glow = core * GLOW_SCALE;
+
+  // Glow: a radial gradient that fades out, so it never hides what is behind it.
+  const gradient = ctx.createRadialGradient(bullet.x, bullet.y, 0, bullet.x, bullet.y, glow);
+  gradient.addColorStop(0, `rgba(${style.glow}, 0.55)`);
+  gradient.addColorStop(1, `rgba(${style.glow}, 0)`);
+  ctx.fillStyle = gradient;
+  fillCircle(ctx, bullet.x, bullet.y, glow);
+
+  // Tail: a short line pointing away from where the bullet is going.
+  const speed = Math.hypot(bullet.vx, bullet.vy);
+  if (speed > 0) {
+    const tail = speed * TAIL_SECONDS;
+    ctx.strokeStyle = `rgba(${style.glow}, 0.5)`;
+    ctx.lineWidth = core * 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bullet.x, bullet.y);
+    ctx.lineTo(bullet.x - (bullet.vx / speed) * tail, bullet.y - (bullet.vy / speed) * tail);
+    ctx.stroke();
+  }
+
+  // Core: darker edge first, then the bright center on top.
+  ctx.fillStyle = style.edge;
+  fillCircle(ctx, bullet.x, bullet.y, core);
+  ctx.fillStyle = style.core;
+  fillCircle(ctx, bullet.x, bullet.y, core * 0.6);
 }
 
 function fillCircle(ctx, x, y, r) {
