@@ -1,7 +1,8 @@
 // Draw order only (common rules section 3, Member 4).
 // Each owner draws their own things; render.js only sets the order.
 import { WIDTH, HEIGHT } from './game.js';
-import { drawRoom } from './rooms.js';
+import { drawRoom, drawItemLabels, itemLabelColor } from './rooms.js';
+import { ITEMS } from './items.js';
 import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
 import { drawPlayer } from './player.js';
 
@@ -15,10 +16,15 @@ const BULLET_SCALE = 2;    // drawn core radius = hitbox radius x 2
 const GLOW_SCALE = 2.2;    // glow radius = core radius x 2.2
 const TAIL_SECONDS = 0.03; // tail length = distance the bullet flies in 0.03 s
 
+
 export function drawGame(ctx, game) {
   // 1. Room (floor, walls, exit, log, items). The room draws its own
   // things; render.js only sets the order (common rules section 3).
   drawRoom(ctx, { roomIndex: game.roomIndex, cleared: game.cleared, logsFound: [], items: game.items }, game.seconds);
+
+  // 1.5. Item labels: each item's effect floats above it (drawn by
+  // rooms.js, which owns the items; render.js only sets the order).
+  drawItemLabels(ctx, game.items, game.seconds);
 
   // 2. Enemies and the boss.
   for (const enemy of game.enemies) drawRoomEnemy(ctx, enemy, game.seconds);
@@ -38,6 +44,26 @@ export function drawGame(ctx, game) {
     ctx.fillRect(x, 12, barWidth, 10);
     ctx.fillStyle = '#dd769e';
     ctx.fillRect(x, 12, barWidth * Math.max(0, game.boss.hp / game.boss.maxHp), 10);
+  }
+
+  // 5.5. Pickup toast: confirm what was just picked up and what it did.
+  if (game.lastPickup) {
+    const age = game.seconds - game.lastPickup.at;
+    const def = ITEMS.find((it) => it.id === game.lastPickup.id);
+    if (def && age < 2.2) {
+      const alpha = age < 0.2 ? age / 0.2 : age > 1.8 ? Math.max(0, (2.2 - age) / 0.4) : 1;
+      const text = `${def.name} — ${def.text}`;
+      ctx.font = 'bold 14px sans-serif';
+      const w = (ctx.measureText ? ctx.measureText(text).width : text.length * 7) + 28;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = 'rgba(18, 22, 18, 0.82)';
+      ctx.fillRect((WIDTH - w) / 2, 44, w, 30);
+      ctx.fillStyle = itemLabelColor(def.id);
+      ctx.textAlign = 'center';
+      ctx.fillText(text, WIDTH / 2, 64);
+      ctx.textAlign = 'left';
+      ctx.globalAlpha = 1;
+    }
   }
 
   // 6. Message (game over / victory / room cleared).
