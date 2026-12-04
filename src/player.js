@@ -2,7 +2,7 @@ import { makeProjectile } from './projectile.js';
 import { resolveCircle } from './logic.js';
 
 const FRAME_SIZE = 48;
-const SPRITE_SCALE = 1.1;
+const SPRITE_SCALE = 1.5;
 const DRAW_SIZE = FRAME_SIZE * SPRITE_SCALE;
 const STEP_SECONDS = 0.13;
 const SIDE_POSE_SECONDS = 0.09;
