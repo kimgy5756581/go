@@ -98,7 +98,7 @@ test('clearing a room and touching the exit moves to the next room', () => {
 
   assert.equal(game.roomIndex, 1); // spring boss room: no chasers, boss waits
   assert.equal(game.enemies.length, 0);
-  assert.equal(game.boss.hp, 240);
+  assert.equal(game.boss.hp, 360);
   assert.equal(game.player.x, 110); // back at the next room's entrance
 });
 
@@ -124,12 +124,12 @@ test('the spring and winter boss rooms spawn distinct bosses', () => {
   const game = new Game(seededRandom());
   game.loadRoom(1);
 
-  assert.equal(game.boss.hp, 240);
-  assert.equal(game.boss.maxHp, 240);
+  assert.equal(game.boss.hp, 360);
+  assert.equal(game.boss.maxHp, 360);
   assert.equal(game.enemies.length, 0);
 
   game.loadRoom(7);
-  assert.equal(game.boss.hp, 900);
+  assert.equal(game.boss.hp, 1200);
   assert.equal(game.enemies.length, 0);
 });
 
@@ -146,12 +146,15 @@ test('defeating a chaser scores 100', () => {
   assert.equal(game.enemies.length, 8);
 });
 
-test('the boss fires a volley after 1.7 seconds', () => {
+test('the boss warns before firing the opening volley', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(1);
 
   game.update(1.7, makeInput());
+  assert.equal(game.bullets.length, 0);
+  assert.equal(game.boss.phase, 'warning');
+  game.update(game.boss.cooldown, makeInput());
 
   const enemyShots = game.bullets.filter((b) => b.enemy);
   assert.equal(enemyShots.length, 8);

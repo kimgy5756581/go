@@ -12,13 +12,13 @@ test('winter encounter loads each enemy role and a boss in clear space', () => {
   for (const e of game.enemies) assert.equal(blocked(e.x,e.y,e.r,game.blocks), false);
   game.loadRoom(7);
   const b = game.boss;
-  assert.equal(b.hp, 900);
+  assert.equal(b.hp, 1200);
   assert.equal(blocked(b.x,b.y,b.r,game.blocks), false);
   assert.deepEqual(updateRoomBoss(b, game.player, game.blocks, b.cooldown), []);
   assert.equal(b.phase,'warning');
   const shots=updateRoomBoss(b, game.player, game.blocks, b.cooldown);
   assert.equal(shots.length, 12);
-  b.hp=450; updateRoomBoss(b,game.player,game.blocks,b.cooldown); assert.equal(updateRoomBoss(b,game.player,game.blocks,b.cooldown).length,16);
+  b.hp=b.maxHp / 2; b.attackIndex=0; updateRoomBoss(b,game.player,game.blocks,b.cooldown); assert.equal(updateRoomBoss(b,game.player,game.blocks,b.cooldown).length,16);
   b.hp=0;
   assert.deepEqual(updateRoomBoss(b,game.player,game.blocks,10),[]);
 });

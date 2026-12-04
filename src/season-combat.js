@@ -1,3 +1,4 @@
+import { drawBossWarning } from './boss-patterns.js';
 import { monsterPose, idleBossFrame } from './monster-animation.js';
 
 const sprites = new Map();
@@ -38,7 +39,7 @@ export function createRoomBoss(season) {
   const profile = LOADOUTS[season]?.boss;
   if (!profile) return null;
   return { kind: 'boss', season, x: 500, y: 270, r: 42, hp: profile.hp, maxHp: profile.hp,
-    flash: 0, cooldown: profile.interval, phase: 'ready', angle: 0, volley: 0, profile };
+    flash: 0, cooldown: profile.interval, phase: 'ready', attackIndex: 0, angle: 0, volley: 0, profile };
 }
 
 // Small, axis-separated steps let pursuing enemies slide and stop charges at walls.
@@ -144,28 +145,7 @@ export function updateRoomEnemy(enemy, player, blocks, dt) {
 }
 
 export function updateRoomBoss(boss, player, blocks, dt) {
-  if (!boss.profile) return updateBoss(boss, dt);
-  if (boss.hp <= 0) return [];
-  const p = boss.profile;
-  boss.flash = Math.max(0, boss.flash - dt);
-  if (p.pattern === 'charge') {
-    charge(boss, player, blocks, dt);
-    return [];
-  }
-  boss.cooldown -= dt;
-  if (boss.cooldown > 0) return [];
-  if (boss.phase !== 'warning') {
-    startWarning(boss, player);
-    return [];
-  }
-  boss.phase = 'ready';
-  boss.cooldown = p.interval - p.warning;
-  const radial = p.pattern === 'radial';
-  const count = radial && boss.hp <= boss.maxHp / 2 ? p.shots + 4 : p.shots;
-  const spacing = radial ? 2 * Math.PI / count : p.spread;
-  const start = radial ? (boss.volley % 2) * spacing / 2 : boss.angle - spacing * (count - 1) / 2;
-  boss.volley++;
-  return Array.from({ length: count }, (_, i) => shoot(boss, start + i * spacing));
+  return updateBoss(boss, dt, player, blocks);
 }
 
 export function drawRoomEnemy(ctx, entity, seconds) {
@@ -174,6 +154,7 @@ export function drawRoomEnemy(ctx, entity, seconds) {
 }
 
 export function drawRoomBoss(ctx, entity, seconds) {
+  drawBossWarning(ctx, entity);
   if (!entity.profile) return drawBoss(ctx, entity, seconds);
   drawSeasonMonster(ctx, entity, seconds);
 }
@@ -182,7 +163,7 @@ function drawSeasonMonster(ctx, entity, seconds) {
   if (entity.hp <= 0) return;
   const { x, y, r, profile } = entity;
   ctx.save();
-  if (entity.phase === 'warning' && (profile.role === 'assassin' || profile.pattern === 'charge')) {
+  if (entity.phase === 'warning' && profile.role === 'assassin') {
     ctx.strokeStyle = '#ff8070';
     ctx.lineWidth = 3;
     ctx.beginPath();
