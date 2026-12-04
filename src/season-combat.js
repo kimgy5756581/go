@@ -1,7 +1,10 @@
-import { drawBossWarning } from './boss-patterns.js';
 import { monsterPose, idleBossFrame } from './monster-animation.js';
 
 const sprites = new Map();
+const ENEMY_DRAW_SIZE = 44 * 1.5;
+const BOSS_DRAW_SIZE = 144 * 2;
+const SUMMON_WAVES = 2;
+const SUMMONS_PER_ROLE = 2;
 
 function monsterSprite(entity) {
   if (typeof Image !== 'function') return null;
@@ -61,8 +64,9 @@ function reinforcementPosition(enemy, boss, player, blocks, reinforcements) {
       const bossDistance = Math.hypot(cx - boss.x, cy - boss.y);
       const playerDistance = Math.hypot(cx - player.x, cy - player.y);
       if (bossDistance < boss.r + r + 16 || playerDistance < player.r + r + 16) continue;
-      if (reinforcements.some(other => Math.hypot(cx - other.x, cy - other.y) < r + other.r + 24)) continue;
-      const cost = Math.abs(bossDistance - 148) + Math.max(0, 230 - playerDistance) * 8;
+      if (reinforcements.some(other => Math.hypot(cx - other.x, cy - other.y) < ENEMY_DRAW_SIZE)) continue;
+      const playerPenalty = playerDistance < 230 ? w + h + (230 - playerDistance) : 0;
+      const cost = Math.abs(bossDistance - 204) + playerPenalty;
       if (cost < bestCost) {
         best = { x: cx, y: cy };
         bestCost = cost;
@@ -75,28 +79,24 @@ function reinforcementPosition(enemy, boss, player, blocks, reinforcements) {
 export function damageRoomBoss(boss, damage, player, blocks, room) {
   if (isBossShielded(boss)) return [];
 
-  const { groups, reinforcements } = LOADOUTS[boss.season];
-  const wave = reinforcements[boss.nextSummon];
-  const threshold = wave ? Math.ceil(boss.maxHp * (reinforcements.length - boss.nextSummon) /
-    (reinforcements.length + 1)) : 0;
+  const thresholdsLeft = SUMMON_WAVES - boss.nextSummon;
+  const threshold = Math.ceil(boss.maxHp * thresholdsLeft / (SUMMON_WAVES + 1));
   // Discard excess damage so multiple hits cannot skip a wave.
   boss.hp = Math.max(threshold, boss.hp - damage);
   boss.flash = 0.15;
-  if (!wave || boss.hp > threshold) return [];
+  if (thresholdsLeft === 0 || boss.hp > threshold) return [];
 
   boss.reinforcements = [];
-  for (const role of wave) {
-    const group = groups.find(group => group.role === role);
-    const enemy = createRoomEnemy(boss.season, group.until - 1, 0, 0, room);
-    const position = reinforcementPosition(enemy, boss, player, blocks, boss.reinforcements);
-    if (!position) continue;
-    Object.assign(enemy, position);
-    boss.reinforcements.push(enemy);
+  for (const group of LOADOUTS[boss.season].groups) {
+    for (let i = 0; i < SUMMONS_PER_ROLE; i++) {
+      const enemy = createRoomEnemy(boss.season, group.until - 1, 0, 0, room);
+      const position = reinforcementPosition(enemy, boss, player, blocks, boss.reinforcements);
+      if (!position) continue;
+      Object.assign(enemy, position);
+      boss.reinforcements.push(enemy);
+    }
   }
   boss.nextSummon++;
-  boss.phase = 'ready';
-  boss.attack = null;
-  boss.cooldown = 0.9;
   boss.flash = 0;
   return boss.reinforcements;
 }
@@ -204,7 +204,6 @@ export function updateRoomEnemy(enemy, player, blocks, dt) {
 }
 
 export function updateRoomBoss(boss, player, blocks, dt) {
-  if (isBossShielded(boss)) return [];
   return updateBoss(boss, dt, player, blocks);
 }
 
@@ -214,12 +213,11 @@ export function drawRoomEnemy(ctx, entity, seconds) {
 }
 
 export function drawRoomBoss(ctx, entity, seconds) {
-  drawBossWarning(ctx, entity);
   if (entity.profile) drawSeasonMonster(ctx, entity, seconds);
   else drawBoss(ctx, entity, seconds);
   if (!isBossShielded(entity)) return;
 
-  const radius = entity.r * 1.55;
+  const radius = entity.profile ? BOSS_DRAW_SIZE / 2 + 6 : entity.r * 2.6;
   ctx.save();
   ctx.beginPath();
   ctx.arc(entity.x, entity.y, radius, 0, Math.PI * 2);
@@ -244,57 +242,30 @@ export function drawRoomBoss(ctx, entity, seconds) {
 function drawSeasonMonster(ctx, entity, seconds) {
   if (entity.hp <= 0) return;
   const { x, y, r, profile } = entity;
+  const isBoss = entity.kind === 'boss';
   ctx.save();
-  if (entity.phase === 'warning' && profile.role === 'assassin') {
-    ctx.strokeStyle = '#ff8070';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    const range = profile.speed * profile.duration;
-    ctx.lineTo(x + Math.cos(entity.angle) * range, y + Math.sin(entity.angle) * range);
-    ctx.stroke();
-  }
   ctx.translate(x, y);
   const sprite = monsterSprite(entity);
   if (sprite?.complete && sprite.naturalWidth > 0 && sprite.naturalHeight > 0) {
-    const size = entity.kind === 'boss' ? 144 : 44;
+    const size = isBoss ? BOSS_DRAW_SIZE : ENEMY_DRAW_SIZE;
     const scale = size / Math.max(sprite.naturalWidth, sprite.naturalHeight);
     const width = sprite.naturalWidth * scale;
     const height = sprite.naturalHeight * scale;
     ctx.imageSmoothingEnabled = false;
     if (entity.flash > 0) ctx.filter = 'brightness(1.7)';
-    else if (entity.phase === 'warning') ctx.filter = 'brightness(1.25)';
-    const casting = profile.role === 'mage' && entity.phase === 'warning';
-    const idle = entity.kind === 'boss' && entity.phase !== 'charging';
-    const pose = casting ? (entity.cooldown > profile.warning * 0.48 ? 1 : 2)
-      : idle ? idleBossFrame(seconds) : 0;
-    ctx.drawImage(monsterPose(sprite, casting ? 'cast' : 'idle', pose),
-      -width / 2, -height / 2, width, height);
-    if (casting) {
-      // Small gathering sparks appear on the side of the locked shot.
-      const dx = Math.cos(entity.angle);
-      const dy = Math.sin(entity.angle);
-      const range = pose === 1 ? r * 1.15 : r * 1.42;
-      const x = Math.round(dx * range);
-      const y = Math.round(dy * range);
-      ctx.filter = 'none';
-      ctx.fillStyle = profile.color;
-      ctx.fillRect(x - 2, y - 2, 4, 4);
-      if (pose === 2) {
-        ctx.fillStyle = '#fff5d8';
-        ctx.fillRect(x - 1, y - 1, 2, 2);
-        ctx.fillRect(Math.round(x - dy * 5), Math.round(y + dx * 5), 2, 2);
-      }
-    }
+    const pose = isBoss && entity.phase !== 'charging' ? idleBossFrame(seconds) : 0;
+    ctx.drawImage(monsterPose(sprite, pose), -width / 2, -height / 2, width, height);
     ctx.restore();
     return;
   }
+  const scale = isBoss ? 2 : 1.5;
+  ctx.scale(scale, scale);
   ctx.fillStyle = entity.flash > 0 ? '#fff5d8' : profile.color;
   ctx.strokeStyle = '#162127';
   ctx.lineWidth = 3;
   ctx.beginPath();
   if (profile.role === 'assassin' || profile.pattern === 'charge') {
-    ctx.rotate(entity.angle + Math.PI / 2);
+    if (entity.phase === 'charging') ctx.rotate(entity.angle + Math.PI / 2);
     ctx.moveTo(0, -r);
     ctx.lineTo(r, r * 0.7);
     ctx.lineTo(0, r * 0.4);
@@ -312,7 +283,7 @@ function drawSeasonMonster(ctx, entity, seconds) {
   ctx.fill();
   ctx.stroke();
   if (profile.role === 'mage' || profile.pattern) {
-    ctx.fillStyle = entity.phase === 'warning' ? '#fff5bf' : '#203038';
+    ctx.fillStyle = '#203038';
     ctx.beginPath();
     ctx.arc(0, -r * 0.28, r * 0.25, 0, Math.PI * 2);
     ctx.fill();

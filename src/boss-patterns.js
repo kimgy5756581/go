@@ -23,7 +23,7 @@ function ring(boss, angle, count, speed, damage) {
     fromBoss(boss, angle + (i * TAU) / count, speed, damage));
 }
 
-// Leave a clear channel centered on the player's position at the start of the warning.
+// Leave a clear channel centered on the player when the attack is aimed.
 function lanes(player, axis, reverse, count, speed, damage, gap = 64) {
   const { x, y, w, h } = PLAY_AREA;
   const horizontal = axis === 'horizontal';
@@ -99,10 +99,6 @@ const PATTERNS = {
   ],
 };
 
-const COLORS = {
-  spring: '#ff9dc6', summer: '#83f0f5', autumn: '#ffb66c', winter: '#acdcff',
-};
-
 function recover(boss) {
   boss.phase = 'ready';
   boss.cooldown = boss.attack.recovery;
@@ -155,34 +151,4 @@ export function updateSeasonBoss(boss, player, blocks, dt) {
   boss.phase = 'warning';
   boss.cooldown = pattern.warning;
   return [];
-}
-
-export function drawBossWarning(ctx, boss) {
-  if (boss.hp <= 0 || (boss.phase !== 'warning' && boss.phase !== 'volley')) return;
-  const attack = boss.attack;
-  const color = COLORS[boss.season];
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = 0.66;
-  ctx.lineWidth = attack.charge ? 5 : 2;
-  ctx.setLineDash([7, 7]);
-  ctx.beginPath();
-  if (attack.charge) {
-    ctx.moveTo(boss.x, boss.y);
-    ctx.lineTo(boss.x + Math.cos(boss.angle) * attack.remainingDistance,
-      boss.y + Math.sin(boss.angle) * attack.remainingDistance);
-  } else {
-    for (const current of attack.waves[attack.nextWave]) {
-      ctx.moveTo(current.x, current.y);
-      const length = Math.min(330, current.speed);
-      ctx.lineTo(current.x + Math.cos(current.angle) * length, current.y + Math.sin(current.angle) * length);
-    }
-  }
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.font = 'bold 14px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = color;
-  ctx.fillText(attack.name, boss.x, boss.y - boss.r - 23);
-  ctx.restore();
 }

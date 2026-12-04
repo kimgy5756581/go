@@ -64,6 +64,7 @@ export function drawEnemy(ctx, enemy, seconds) {
 
   ctx.save();
   ctx.translate(enemy.x, enemy.y);
+  ctx.scale(1.5, 1.5);
   if (enemy.kind === 'shooter') {
     ctx.fillStyle = enemy.flash > 0 ? '#fff5d8' : '#8ad3f2';
     ctx.beginPath();

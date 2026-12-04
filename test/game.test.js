@@ -148,7 +148,7 @@ test('defeating a chaser scores 100', () => {
   assert.equal(game.enemies.length, 8);
 });
 
-test('the boss warns before firing the opening volley', () => {
+test('the boss winds up before firing the opening volley', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(1);
@@ -162,8 +162,8 @@ test('the boss warns before firing the opening volley', () => {
   assert.equal(enemyShots.length, 8);
 });
 
-for (const [room, waveSizes] of [[1, [2, 2]], [3, [2, 3]], [5, [3, 4]], [7, [4, 5]]]) {
-  test(`room ${room + 1}: each reinforcement wave blocks boss damage until the last enemy dies`, () => {
+for (const room of [1, 3, 5, 7]) {
+  test(`room ${room + 1}: both waves summon two of each role and shield the boss without stopping attacks`, () => {
     const game = new Game(seededRandom());
     game.start();
     game.loadRoom(room);
@@ -178,14 +178,15 @@ for (const [room, waveSizes] of [[1, [2, 2]], [3, [2, 3]], [5, [3, 4]], [7, [4, 
     assert.equal(boss.hp, boss.maxHp * 2 / 3 + 1);
     assert.equal(game.enemies.length, 0);
 
-    for (const [wave, count] of waveSizes.entries()) {
-      const threshold = boss.maxHp * (2 - wave) / 3;
+    for (const threshold of [boss.maxHp * 2 / 3, boss.maxHp / 3]) {
+      const currentAttack = boss.attack;
       fireAt(boss);
       fireAt(boss); // excess damage and additional hits cannot skip the wave
       game.update(0, makeInput());
       assert.equal(boss.hp, threshold);
-      assert.equal(boss.attack, null);
-      assert.equal(game.enemies.length, count);
+      assert.equal(boss.attack, currentAttack);
+      assert.deepEqual(game.enemies.map(enemy => enemy.kind).sort(),
+        ['assassin', 'assassin', 'chaser', 'chaser', 'mage', 'mage']);
       for (const [index, enemy] of game.enemies.entries()) {
         assert.equal(enemy.season, boss.season);
         assert.equal(blocked(enemy.x, enemy.y, enemy.r, game.blocks), false);
@@ -198,21 +199,31 @@ for (const [room, waveSizes] of [[1, [2, 2]], [3, [2, 3]], [5, [3, 4]], [7, [4, 
 
       for (const enemy of game.enemies.slice(0, -1)) fireAt(enemy);
       fireAt(boss);
-      const cooldown = boss.cooldown;
-      game.update(0.016, makeInput());
+      game.update(0, makeInput());
       assert.equal(game.enemies.length, 1);
       assert.equal(boss.hp, threshold);
-      assert.equal(boss.cooldown, cooldown);
       assert.equal(game.cleared, false);
       assert.ok(game.bullets.every(bullet => bullet.enemy));
+
+      if (threshold === boss.maxHp * 2 / 3) {
+        game.update(boss.cooldown, makeInput());
+        if (room === 5) {
+          assert.equal(boss.phase, 'charging');
+          const beforeCharge = boss.x;
+          game.update(0.05, makeInput());
+          assert.ok(boss.x < beforeCharge);
+        } else {
+          assert.ok(game.bullets.some(bullet => bullet.enemy));
+        }
+        assert.equal(game.enemies.length, 1);
+        assert.equal(boss.hp, threshold);
+      }
 
       fireAt(game.enemies[0]);
       fireAt(boss, 1);
       game.update(0, makeInput());
       assert.equal(game.enemies.length, 0);
       assert.equal(boss.hp, threshold - 1);
-      game.update(boss.cooldown, makeInput());
-      assert.equal(boss.phase, 'warning');
     }
 
     fireAt(boss);

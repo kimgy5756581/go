@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoomBoss, updateRoomBoss } from '../src/season-combat.js';
-import { drawBossWarning } from '../src/boss-patterns.js';
 import { blocked } from '../src/logic.js';
 
 const player = { x: 400, y: 270 };
@@ -12,7 +11,7 @@ for (const [season, names, counts] of [
   ['autumn', ['Antler Charge', 'Acorn Scatter', 'Leaf Squall', 'Bramble Pincer'], [[], [7], [5, 5], [6, 6]]],
   ['winter', ['Frozen Crown', 'Icicle Rain', 'Shattering Star', 'Whiteout'], [[12], [13, 13], [12, 12], [6, 6, 6]]],
 ]) {
-  test(`${season}: all four attacks warn, fire in order, and repeat`, () => {
+  test(`${season}: all four attacks wind up, fire in order, and repeat`, () => {
     const boss = createRoomBoss(season);
     for (const [index, name] of names.entries()) {
       assert.deepEqual(updateRoomBoss(boss, player, [], boss.cooldown), []);
@@ -37,18 +36,13 @@ for (const [season, names, counts] of [
   });
 }
 
-test('a warning starts where its bullets will spawn and locks the aim', () => {
+test('a boss locks its aim when the attack winds up', () => {
   const boss = createRoomBoss('summer');
   boss.attackIndex = 1;
   updateRoomBoss(boss, player, [], boss.cooldown);
-  const starts = [];
-  const ctx = {
-    save() {}, restore() {}, setLineDash() {}, beginPath() {}, lineTo() {},
-    stroke() {}, fillText() {}, moveTo(x, y) { starts.push([x, y]); },
-  };
-  drawBossWarning(ctx, boss);
   const [bullet] = updateRoomBoss(boss, { x: 800, y: 400 }, [], boss.cooldown);
-  assert.deepEqual(starts, [[bullet.x, bullet.y]]);
+  assert.equal(bullet.x, boss.x - boss.r - bullet.r);
+  assert.equal(bullet.y, boss.y);
   assert.ok(bullet.vx < 0);
   boss.hp = 0;
   assert.deepEqual(updateRoomBoss(boss, player, [], 2), []);
