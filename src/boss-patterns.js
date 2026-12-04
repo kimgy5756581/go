@@ -23,7 +23,7 @@ function ring(boss, angle, count, speed, damage) {
     fromBoss(boss, angle + (i * TAU) / count, speed, damage));
 }
 
-// Leave a clear channel centered on the player's position at the start of the warning.
+// Leave a clear channel centered on the player when the attack is aimed.
 function lanes(player, axis, reverse, count, speed, damage, gap = 64) {
   const { x, y, w, h } = PLAY_AREA;
   const horizontal = axis === 'horizontal';
@@ -35,10 +35,13 @@ function lanes(player, axis, reverse, count, speed, damage, gap = 64) {
     : (reverse ? y + h - EDGE_INSET : y + EDGE_INSET);
   const angle = horizontal ? (reverse ? Math.PI : 0) : (reverse ? -Math.PI / 2 : Math.PI / 2);
   const positions = Array.from({ length: count }, (_, i) => start + (i + 0.5) * span / count);
+  const oppositeEdge = horizontal ? (reverse ? x : x + w) : (reverse ? y : y + h);
   return positions.filter(position => Math.abs(position - target) >= gap)
-    .map(position => horizontal
-      ? shot(origin, position, angle, speed, damage)
-      : shot(position, origin, angle, speed, damage));
+    .map(position => ({
+      ...shot(horizontal ? origin : position, horizontal ? position : origin, angle, speed, damage),
+      laneEndX: horizontal ? oppositeEdge : position,
+      laneEndY: horizontal ? position : oppositeEdge,
+    }));
 }
 
 function chargeDistance(boss, angle, blocks, distance) {
@@ -99,10 +102,6 @@ const PATTERNS = {
   ],
 };
 
-const COLORS = {
-  spring: '#ff9dc6', summer: '#83f0f5', autumn: '#ffb66c', winter: '#acdcff',
-};
-
 function recover(boss) {
   boss.phase = 'ready';
   boss.cooldown = boss.attack.recovery;
@@ -157,32 +156,34 @@ export function updateSeasonBoss(boss, player, blocks, dt) {
   return [];
 }
 
-export function drawBossWarning(ctx, boss) {
+export function drawChargeCue(ctx, entity, distance, width = 3) {
+  ctx.save();
+  ctx.strokeStyle = '#ff6666';
+  ctx.lineWidth = width;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(entity.x, entity.y);
+  ctx.lineTo(entity.x + Math.cos(entity.angle) * distance, entity.y + Math.sin(entity.angle) * distance);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawBossAttackCue(ctx, boss) {
   if (boss.hp <= 0 || (boss.phase !== 'warning' && boss.phase !== 'volley')) return;
   const attack = boss.attack;
-  const color = COLORS[boss.season];
+  if (attack.charge) return drawChargeCue(ctx, boss, attack.remainingDistance, 5);
+
+  const lanes = attack.waves[attack.nextWave].filter(shot => shot.laneEndX !== undefined);
+  if (lanes.length === 0) return;
   ctx.save();
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = 0.66;
-  ctx.lineWidth = attack.charge ? 5 : 2;
-  ctx.setLineDash([7, 7]);
+  ctx.strokeStyle = 'rgba(255, 220, 130, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([]);
   ctx.beginPath();
-  if (attack.charge) {
-    ctx.moveTo(boss.x, boss.y);
-    ctx.lineTo(boss.x + Math.cos(boss.angle) * attack.remainingDistance,
-      boss.y + Math.sin(boss.angle) * attack.remainingDistance);
-  } else {
-    for (const current of attack.waves[attack.nextWave]) {
-      ctx.moveTo(current.x, current.y);
-      const length = Math.min(330, current.speed);
-      ctx.lineTo(current.x + Math.cos(current.angle) * length, current.y + Math.sin(current.angle) * length);
-    }
+  for (const { x, y, laneEndX, laneEndY } of lanes) {
+    ctx.moveTo(x, y);
+    ctx.lineTo(laneEndX, laneEndY);
   }
   ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.font = 'bold 14px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = color;
-  ctx.fillText(attack.name, boss.x, boss.y - boss.r - 23);
   ctx.restore();
 }

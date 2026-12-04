@@ -5,7 +5,7 @@ import { monsterPose, idleBossFrame } from './monster-animation.js';
 const sprite = typeof Image === 'function' ? new Image() : null;
 if (sprite) sprite.src = new URL('../assets/boss/boss_front_idle_1.png', import.meta.url).href;
 
-const MAX_HP = 360;
+const MAX_HP = 540;
 
 export function createBoss() {
   return { kind: 'boss', season: 'spring', phase: 'ready', attackIndex: 0, angle: 0, x: 740, y: 270, r: 48, hp: MAX_HP, maxHp: MAX_HP,
@@ -21,13 +21,13 @@ export function drawBoss(ctx, boss, seconds) {
 
   ctx.save();
   ctx.translate(boss.x, boss.y);
+  ctx.scale(2, 2);
   if (sprite?.complete && sprite.naturalWidth > 0) {
     const width = boss.r * 2.5;
     const height = width * sprite.naturalHeight / sprite.naturalWidth;
     ctx.imageSmoothingEnabled = false;
     if (boss.flash > 0) ctx.filter = 'brightness(1.7)';
-    else if (boss.phase === 'warning') ctx.filter = 'brightness(1.25)';
-    ctx.drawImage(monsterPose(sprite, 'idle', idleBossFrame(seconds)), -width / 2, -height / 2, width, height);
+    ctx.drawImage(monsterPose(sprite, idleBossFrame(seconds)), -width / 2, -height / 2, width, height);
     ctx.restore();
     return;
   }

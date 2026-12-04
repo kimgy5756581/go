@@ -12,7 +12,7 @@ test('summer encounter loads each enemy role and a boss in clear space', () => {
   for (const e of game.enemies) assert.equal(blocked(e.x,e.y,e.r,game.blocks), false);
   game.loadRoom(3);
   const b = game.boss;
-  assert.equal(b.hp, 520);
+  assert.equal(b.hp, 780);
   assert.equal(blocked(b.x,b.y,b.r,game.blocks), false);
   assert.deepEqual(updateRoomBoss(b, game.player, game.blocks, b.cooldown), []);
   assert.equal(b.phase,'warning');
