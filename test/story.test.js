@@ -15,7 +15,7 @@ test('each record has a title and a body short enough for one screen', () => {
   }
 });
 
-test('every record is a letter signed by Teacher Maven', () => {
+test('every record is a letter to Sua signed by Teacher Maven', () => {
   for (const [title, body] of STORY_LOGS) {
     assert.ok(body.startsWith('수아에게.'), `should start with the greeting: ${title}`);
     assert.ok(body.endsWith('\n-메이븐 선생님'), `should end with the signature: ${title}`);
