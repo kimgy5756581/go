@@ -195,7 +195,7 @@ export const ROOM_LAYOUTS = [
     spawn: { x: 110, y: 270 },
     // 출구 없음. 겨울 보스를 잡으면 기록이 활성화되고, 기록이 엔딩으로 이어진다(#56).
     exit: null,
-    // 스승의 기록 4번(마지막). 보스를 잡기 전에는 비활성 상태로 잠들어 있다. 텍스트는 story.js.
+    // 스승의 기록 4번(마지막). 방을 비우면 빛기둥과 함께 활성화된다(#56). 텍스트는 story.js.
     log: { id: 4, x: 820, y: 110, final: true },
     itemSpots: [],
     // 빈 보스방. 위·아래 얼음 벽 4개 + 좌·우 기둥 2개. 가운데가 결투장이다.
@@ -1007,7 +1007,7 @@ const RECORD_STAR = [
 const RECORD_STAR_PALETTE = { O: '#2b2f36', G: '#ffd94d', W: '#fffbe8' };
 const RECORD_STAR_PALETTE_OFF = { O: '#3a4149', G: '#7d8794', W: '#aeb8c2' };
 
-// mode: 'normal'(평소) | 'inactive'(보스 처치 전, 잠든 기록) | 'activated'(활성화된 마지막 기록)
+// mode: 'inactive'(방을 비우기 전, 잠든 기록) | 'normal'(점화된 기록) | 'activated'(빛기둥이 솟는 마지막 기록)
 function drawRecordStar(ctx, x, y, seconds, mode = 'normal') {
   const cell = 3;
   const inactive = mode === 'inactive';
@@ -1192,11 +1192,9 @@ export function drawRoom(ctx, game = {}, seconds = 0) {
   }
 
   // 스승의 기록 조각: 금빛 반짝이는 별. 아직 읽지 않았을 때만 보인다.
-  // 마지막 기록(activateOnClear)은 방을 비우기 전에는 잠들어 있고, 비우면 빛기둥과 함께 활성화된다(#56).
+  // 기록은 방을 비우기 전에는 잠들어 있고, 비우면 점화된다. 마지막 기록(final)은 빛기둥까지 솟는다(#56).
   if (layout.log && !(game.logsFound || []).includes(layout.log.id)) {
-    const mode = layout.log.activateOnClear
-      ? (game.cleared ? 'activated' : 'inactive')
-      : 'normal';
+    const mode = !game.cleared ? 'inactive' : (layout.log.final ? 'activated' : 'normal');
     drawRecordStar(ctx, layout.log.x, layout.log.y, seconds, mode);
   }
 
