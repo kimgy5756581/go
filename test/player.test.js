@@ -126,3 +126,19 @@ test('Blink blocks new presses during cooldown and requires a fresh press afterw
   assert.equal(player.y, 360);
   assert.equal(player.blinkCooldown, 3);
 });
+
+test('Blink remembers diagonal movement after stopping and travels 130 pixels', () => {
+  const player = createPlayer();
+  player.blinkUnlocked = true;
+
+  updatePlayer(player, input(['KeyD', 'KeyS']), [], 0.1);
+  updatePlayer(player, input([]), [], 0.1);
+  const { x, y } = player;
+  updatePlayer(player, input(['ShiftLeft']), [], 0);
+
+  const offsetX = player.x - x;
+  const offsetY = player.y - y;
+  assert.ok(offsetX > 0 && offsetY > 0);
+  assert.ok(Math.abs(offsetX - offsetY) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(offsetX, offsetY) - 130) < 1e-9);
+});

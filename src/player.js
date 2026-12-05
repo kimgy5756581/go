@@ -17,7 +17,6 @@ const BLINK_EFFECT_SECONDS = 0.16;
 
 // Columns in sua.png: down, up, left, right.
 const DIRECTION = { down: 0, up: 1, left: 2, right: 3 };
-const FACING_VECTOR = [[0, 1], [0, -1], [-1, 0], [1, 0]];
 // Wand tips in the four 48x48 attack frames.
 const WAND_TIP = [
   { x: 24, y: 40 }, { x: 24, y: 11 }, { x: 8, y: 27 }, { x: 39, y: 27 }
@@ -35,7 +34,8 @@ export function createPlayer() {
   return { x: 110, y: 270, r: 12, hp: maxHp, maxHp, speed: 185,
     damage: 20, fireInterval: 0.3, cooldown: 0, invincible: 0, facing: DIRECTION.down, walkTime: 0,
     attackTime: 0, attackFacing: DIRECTION.down, hitTime: 0, hitFacing: DIRECTION.down,
-    lastObservedHp: maxHp, moveFacing: DIRECTION.down, blinkUnlocked: false, blinkCooldown: 0, shiftHeld: false, blinkEffect: null };
+    lastObservedHp: maxHp, moveFacing: DIRECTION.down, moveDx: 0, moveDy: 1,
+    blinkUnlocked: false, blinkCooldown: 0, shiftHeld: false, blinkEffect: null };
 }
 
 export function showPlayerHitPose(player) {
@@ -45,13 +45,12 @@ export function showPlayerHitPose(player) {
 }
 
 function tryBlink(player, blocks) {
-  const { x, y, r, moveFacing } = player;
-  const [dx, dy] = FACING_VECTOR[moveFacing];
+  const { x, y, r, moveFacing, moveDx, moveDy } = player;
   // Keep the farthest clear landing in range. If the far side is out of range,
   // the last clear point stays on this side of the obstacle.
   for (let distance = 1; distance <= BLINK_DISTANCE; distance++) {
-    const nextX = x + dx * distance;
-    const nextY = y + dy * distance;
+    const nextX = x + moveDx * distance;
+    const nextY = y + moveDy * distance;
     if (blocked(nextX, nextY, r, blocks)) continue;
     player.x = nextX;
     player.y = nextY;
@@ -101,6 +100,8 @@ export function updatePlayer(player, input, blocks, dt) {
     }
     // Remember movement separately because a stationary shot can turn the sprite.
     player.moveFacing = player.facing;
+    player.moveDx = dx;
+    player.moveDy = dy;
     player.walkTime += dt;
   } else {
     player.walkTime = 0;
