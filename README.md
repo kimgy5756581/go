@@ -2,39 +2,83 @@
 
 > When someone refused to let spring end, every season lost its way.
 
-A 2D top-down shooter where Sua, the season manager, purifies four broken areas (spring, summer, autumn, winter) and revives the Tree of Seasons, which cannot fall asleep. A fresh implementation using the LAST SIGNAL prototype as a reference.
+A 2D top-down shooter where Sua, the season manager, purifies four broken
+seasons — spring, summer, autumn, winter — and follows the letters her
+teacher left behind. A fresh implementation using the LAST SIGNAL prototype
+as a reference.
 
-## Current status
+## How to run
 
-Proposal-stage initial setup. There is no runnable game code yet. The skeleton will be built up week by week.
+Requirements: Node.js 20 or later. There are no dependencies to install.
 
-## How to run (planned)
+```bash
+npm start        # serves the game at http://localhost:3000
+npm test         # runs the test suite (node --test)
+```
 
-- Node.js 20 or later
-- Run `node server.js`, then open http://localhost:3000 (after the skeleton is implemented)
+Open http://localhost:3000 in a browser and click the start button on the
+title screen.
 
-## Controls (planned)
+## How to play
 
-WASD to move, mouse to aim, click to shoot, E to interact, P to pause.
+Clear each room to open the way forward. Every season has a mob room and a
+boss room — eight rooms in total — and the winter boss room is the finale.
+Each season also hides one of the teacher's record fragments: it sits dormant
+until the room is cleared, then ignites. Read all four letters and defeat the
+winter boss to set the seasons right.
 
-## Roles
+| Input | Action |
+| --- | --- |
+| WASD | Move |
+| Mouse | Aim |
+| Click | Shoot |
+| E | Read a record fragment (stand close to it) |
+| M | Toggle music (off by default) |
+| R | Restart after game over or victory |
+
+## What's in the game
+
+- **Rooms** — 8 hand-made rooms, two per season, each with its own layout,
+  obstacles and background music. Room exits are portals that brighten once
+  the room is cleared.
+- **Enemies** — chasers that run Sua down and shooters that fire from range.
+- **Bosses** — one per season, each with themed attack patterns (lane
+  volleys, charges, radial bursts) and telegraphed attacks.
+- **Items** — repair kit (+40 HP), power cell (+8 damage), rapid core
+  (fire interval ×0.8). Picked-up items show their effect as a label and a
+  short toast.
+- **Records** — four letters from Teacher Maven, one per season. A record
+  wakes up only after its room is cleared; the winter record is the ending
+  trigger.
+- **Music** — one track per room, generated with Gemini. Music is off by
+  default; press M to turn it on.
+
+## Known limitations
+
+- Record progress is not saved between page loads; each run starts fresh.
+- The ending sequence (winter record activation, final story scene, credits)
+  is in progress in issue #56; the run currently ends when the winter boss
+  is defeated.
+
+## Team
 
 | Member | Responsibility |
 | --- | --- |
-| Member 1 — Player & combat | Movement, aiming, shooting, health, bullet collision |
-| Member 2 — Enemies & boss | Chaser, shooter, boss patterns, attack hit detection |
-| Member 3 — Rooms, items & music | Hand-made maps, spawn positions, items, per-room music |
-| Member 4 — Progression, UI, records & story | State transitions, UI, saves, screen integration, story |
+| Member 1 — [@dwkwak0308-jpg](https://github.com/dwkwak0308-jpg) | Player & combat: movement, aiming, shooting, health, bullet collision |
+| Member 2 — [@harry9716](https://github.com/harry9716) | Enemies & boss: chaser, shooter, boss patterns, attack hit detection |
+| Member 3 — [@kimgy5756581](https://github.com/kimgy5756581) | Rooms, items & music: hand-made maps, spawn positions, items, per-room music |
+| Member 4 — [@calvin2001](https://github.com/calvin2001) | Progression, UI, records & story: state transitions, UI, screen integration, story |
 
-## Collaboration rules
+## Collaboration
 
-Issue → branch → PR → review → merge. The shared rules (file ownership, interface contract) will be added to this repo once the team finalizes them.
+Issue → branch → PR → review → merge. Work is tracked on the
+[project board](https://github.com/users/kimgy5756581/projects/1/views/1).
+Each PR links its issue, and merges wait for review.
 
-## Scope
-
-Core: 5 rooms (4 seasons + boss), 2 enemy types + 1 boss, 3 item types, 3 teacher's records, best-record saving. Out of scope: dash, charging enemies, combo, inventory, online rankings, procedural dungeon generation.
 ## License
 
 This project is licensed under the MIT License — see [LICENSE](LICENSE).
 
-We chose MIT because this is a student project: anyone may freely use, learn from, and modify the game. If sprites or music are added later, their sources and licenses will be listed here as well.
+Music tracks were generated with Gemini; per-track credits are in
+[assets/music/README.md](assets/music/README.md). Sprites and room art are
+drawn in code as pixel data in this repository.
