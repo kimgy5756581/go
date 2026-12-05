@@ -19,7 +19,7 @@ export const PLAY_AREA = { x: 40, y: 48, w: 880, h: 444 };
 // 봄 보스(Blossom Guardian)만 만들어져 있고, 여름·가을·겨울 보스는 아직 없어서
 // 3·5·7번 보스방은 장애물+배경만 있고 보스는 비워 둔다. 겨울 보스가 만들어지기 전까지
 // 8번 방은 임시 출구로 승리한다(아래 exit 주석 참고).
-// 기록은 1·5·8번 방에 1개씩, 총 3개. 위치는 여기서 정하고 텍스트는 story.js(4번)가 맡는다.
+// 기록은 1·3·5·8번 방에 1개씩, 총 4개(계절마다 1개). 위치는 여기서 정하고 텍스트는 story.js(4번)가 맡는다.
 export const ROOM_LAYOUTS = [
   {
     name: 'Garden in Bloom',
@@ -80,7 +80,8 @@ export const ROOM_LAYOUTS = [
     boss: null,
     spawn: { x: 110, y: 270 },
     exit: { x: 884, y: 230, w: 36, h: 80 },
-    log: null,
+    // 스승의 기록 2번(여름). 텍스트는 story.js.
+    log: { id: 2, x: 820, y: 110 },
     // 신속 코어 첫 등장 자리. 수리 키트와 함께.
     itemSpots: [
       { id: 'rapid-core', x: 480, y: 160 },
@@ -122,8 +123,8 @@ export const ROOM_LAYOUTS = [
     boss: null,
     spawn: { x: 110, y: 270 },
     exit: { x: 884, y: 230, w: 36, h: 80 },
-    // 스승의 기록 2번. 텍스트는 story.js.
-    log: { id: 2, x: 820, y: 110 },
+    // 스승의 기록 3번. 텍스트는 story.js.
+    log: { id: 3, x: 820, y: 110 },
     itemSpots: [
       { id: 'power-cell', x: 480, y: 110 },
       { id: 'repair-kit', x: 480, y: 430 },
@@ -192,8 +193,8 @@ export const ROOM_LAYOUTS = [
     spawn: { x: 110, y: 270 },
     // TODO: 임시 출구. 겨울 보스가 만들어지면 출구를 없애고 승리 조건을 보스 처치로 바꾼다.
     exit: { x: 884, y: 230, w: 36, h: 80 },
-    // 스승의 기록 3번. 텍스트는 story.js.
-    log: { id: 3, x: 820, y: 110 },
+    // 스승의 기록 4번(마지막). 텍스트는 story.js.
+    log: { id: 4, x: 820, y: 110 },
     itemSpots: [],
     // 빈 보스방. 위·아래 얼음 벽 4개 + 좌·우 기둥 2개. 가운데가 결투장이다.
     blocks: [
