@@ -12,6 +12,7 @@ import { createRoomBoss, createRoomEnemy, updateRoomBoss, updateRoomEnemy } from
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
+import { playSfx } from './sfx.js';
 
 export const WIDTH = 960;
 export const HEIGHT = 540;
@@ -80,7 +81,7 @@ export class Game {
 
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
     const shot = updatePlayer(this.player, input, this.blocks, dt);
-    if (shot) this.bullets.push(shot);
+    if (shot) { this.bullets.push(shot); playSfx('shoot'); }
 
     // 2. Bullets move; drop the ones that expire or leave the screen.
     for (const bullet of this.bullets) updateProjectile(bullet, dt, this.blocks);
@@ -99,6 +100,7 @@ export class Game {
         if (enemy.hp > 0 && hits(bullet, enemy)) {
           enemy.hp -= bullet.damage;
           enemy.flash = 0.15;
+          playSfx(enemy.hp <= 0 ? 'enemyDie' : 'enemyHit');
           bullet.life = 0;
           if (enemy.hp <= 0) this.score += SCORE_CHASER;
           break;
@@ -107,6 +109,7 @@ export class Game {
       if (bullet.life > 0 && this.boss && this.boss.hp > 0 && hits(bullet, this.boss)) {
         this.boss.hp -= bullet.damage;
         this.boss.flash = 0.15;
+        playSfx(this.boss.hp <= 0 ? 'bossDie' : 'bossHit');
         bullet.life = 0;
         if (this.boss.hp <= 0) this.score += SCORE_BOSS;
       }
@@ -157,14 +160,16 @@ export class Game {
       if (Math.hypot(item.x - this.player.x, item.y - this.player.y) <= this.player.r + 10) {
         if (applyItem(this.player, item.id)) {
           item.taken = true;
+          playSfx('pickup');
           this.lastPickup = { id: item.id, at: this.seconds };
         }
       }
     }
 
     // 8. Room cleared: no enemies left and the boss (if any) defeated.
-    if (this.enemies.length === 0 && (!this.boss || this.boss.hp <= 0)) {
+    if (!this.cleared && this.enemies.length === 0 && (!this.boss || this.boss.hp <= 0)) {
       this.cleared = true;
+      playSfx('roomClear');
     }
 
     // The last room ends the run when its boss is defeated.
@@ -188,6 +193,7 @@ export class Game {
   }
 
   hurtPlayer(damage) {
+    playSfx('playerHurt');
     this.player.hp -= damage;
     this.player.invincible = HIT_INVINCIBLE;
   }
