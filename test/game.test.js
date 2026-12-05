@@ -92,6 +92,12 @@ test('clearing a room and touching the exit moves to the next room', () => {
   const game = new Game(seededRandom());
   game.start();
   game.enemies = []; // room cleared
+  game.update(0, makeInput()); // cleared, so the record wakes
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact(); // read the record so the exit gate opens
+  game.closeLog();
   game.player.x = 900; // inside the exit (884-920, 230-310)
   game.player.y = 270;
 
@@ -170,7 +176,7 @@ test('an enemy bullet hurts the player', () => {
   assert.equal(game.bullets.length, 0);
 });
 
-test('the winter exit is locked until boss defeat, which wins the run', () => {
+test('the winter room ends through the final record, not the boss kill alone', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(7);
@@ -180,6 +186,54 @@ test('the winter exit is locked until boss defeat, which wins the run', () => {
   assert.equal(game.state, 'playing');
   game.boss.hp = 0;
   game.update(0, makeInput());
+  assert.equal(game.cleared, true);
+  assert.equal(game.state, 'playing'); // the final record ignites; no instant victory
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.state, 'log');
+  game.closeLog();
+  assert.equal(game.state, 'ending'); // white fade + credits (#56)
+  game.update(10, makeInput());
+  assert.equal(game.state, 'victory');
+});
+
+test('the exit stays shut while the room record is unread', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.update(0, makeInput());
+  assert.equal(game.cleared, true);
+  game.player.x = 900;
+  game.player.y = 270;
+  game.update(0.016, makeInput());
+  assert.equal(game.roomIndex, 0); // still in room 1
+  assert.equal(game.exitHint, true);
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  game.closeLog();
+  game.player.x = 900;
+  game.player.y = 270;
+  game.update(0.016, makeInput());
+  assert.equal(game.roomIndex, 1); // gate opens after reading
+});
+
+test('R skips the ending fade to the credits end', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7);
+  game.boss.hp = 0;
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  game.closeLog();
+  assert.equal(game.state, 'ending');
+  game.update(0.016, makeInput({ keys: new Set(['KeyR']) }));
   assert.equal(game.state, 'victory');
 });
 
@@ -233,6 +287,8 @@ test('a repair kit at full HP stays on the floor and records no pickup', () => {
 // Teacher's records (#8). The first room has record 1; ROOM_LAYOUTS says where.
 function standOnFirstRecord(game) {
   const log = ROOM_LAYOUTS[0].log;
+  game.enemies = [];
+  game.update(0, makeInput()); // room cleared: the record wakes
   game.player.x = log.x;
   game.player.y = log.y;
   return log;
