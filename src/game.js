@@ -90,6 +90,8 @@ export class Game {
     const log = this.readableLog();
     if (!log) return;
     this.logsFound.push(log.id);
+    // Reading the first record grants Blink for the rest of this run.
+    if (log.id === 1) this.player.blinkUnlocked = true;
     this.openLog = log.id;
     this.state = 'log';
   }

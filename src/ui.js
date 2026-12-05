@@ -59,7 +59,10 @@ export function createUI(game) {
       logPanel.hidden = story === null;
       if (story) {
         logTitle.textContent = story.title;
-        logBody.textContent = story.body;
+        // Teach the Shift control in the record that grants the ability.
+        logBody.textContent = game.openLog === 1 && game.player.blinkUnlocked
+          ? `${story.body}\n\nNew ability unlocked! Press Shift to Blink.`
+          : story.body;
       }
       shown.openLog = game.openLog;
     }
