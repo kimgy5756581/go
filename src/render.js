@@ -11,6 +11,7 @@ import { drawPlayer } from './player.js';
 const BULLET_STYLE = {
   fire: { glow: '255, 140, 30', edge: '#ff6a00', core: '#ffe066' },  // player shots
   ice: { glow: '70, 190, 255', edge: '#1e90ff', core: '#e8fbff' },   // enemy shots
+  bolt: { glow: '255, 220, 60', edge: '#e6b800', core: '#fff7b0' },  // paralysis shots
 };
 const BULLET_SCALE = 2;    // drawn core radius = hitbox radius x 2
 const GLOW_SCALE = 2.2;    // glow radius = core radius x 2.2
@@ -30,6 +31,14 @@ export function drawGame(ctx, game) {
   for (const enemy of game.enemies) drawRoomEnemy(ctx, enemy, game.seconds);
   if (game.boss) drawRoomBoss(ctx, game.boss, game.seconds);
   if (game.bossDeath) drawBossDeath(ctx, game.bossDeath);
+
+  // Paralysis (3rd record): yellow sparks crackle over a stunned target.
+  for (const enemy of game.enemies) {
+    if (enemy.paralyzeT > 0) drawParalysisSparks(ctx, enemy.x, enemy.y, enemy.r, game.seconds);
+  }
+  if (game.boss && game.boss.paralyzeT > 0) {
+    drawParalysisSparks(ctx, game.boss.x, game.boss.y, game.boss.r, game.seconds);
+  }
 
   // 3. Bullets: player shots as fireballs, enemy shots as iceballs (#42).
   for (const bullet of game.bullets) drawBullet(ctx, bullet);
@@ -74,7 +83,7 @@ export function drawGame(ctx, game) {
     ctx.textAlign = 'center';
     ctx.strokeStyle = '#182733';
     ctx.fillStyle = '#bfe9ff';
-    const banner = 'New ability: Blink — press Shift to dash through danger (3s cooldown)';
+    const banner = game.abilityBanner ?? 'New ability: Blink — press Shift to dash through danger (3s cooldown)';
     ctx.strokeText(banner, WIDTH / 2, 110);
     ctx.fillText(banner, WIDTH / 2, 110);
     ctx.textAlign = 'left';
@@ -140,7 +149,7 @@ export function drawGame(ctx, game) {
 // One bullet: a soft glow, a tail behind it, a bright core with a darker edge.
 // Exported for tests. It never changes the bullet itself.
 export function drawBullet(ctx, bullet) {
-  const style = bullet.enemy ? BULLET_STYLE.ice : BULLET_STYLE.fire;
+  const style = bullet.enemy ? BULLET_STYLE.ice : (bullet.paralyze ? BULLET_STYLE.bolt : BULLET_STYLE.fire);
   const core = bullet.r * BULLET_SCALE;
   const glow = core * GLOW_SCALE;
 
@@ -175,4 +184,21 @@ function fillCircle(ctx, x, y, r) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawParalysisSparks(ctx, x, y, r, seconds) {
+  ctx.save();
+  ctx.strokeStyle = '#ffe14d';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const a = seconds * 9 + i * (Math.PI * 2 / 3);
+    const x1 = x + Math.cos(a) * r;
+    const y1 = y + Math.sin(a) * r;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 + Math.cos(a + 0.7) * 7, y1 + Math.sin(a + 0.7) * 7);
+    ctx.lineTo(x1 + Math.cos(a + 0.2) * 11, y1 + Math.sin(a + 0.2) * 11);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
