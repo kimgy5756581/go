@@ -3,7 +3,7 @@
 import { WIDTH, HEIGHT } from './game.js';
 import { drawRoom, drawItemLabels, itemLabelColor } from './rooms.js';
 import { ITEMS } from './items.js';
-import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
+import { drawBossDeath, drawRoomEnemy, drawRoomBoss } from './season-combat.js';
 import { drawPlayer } from './player.js';
 
 // Bullet looks (#42). Only the drawing gets bigger: the hitbox is bullet.r,
@@ -29,6 +29,7 @@ export function drawGame(ctx, game) {
   // 2. Enemies and the boss.
   for (const enemy of game.enemies) drawRoomEnemy(ctx, enemy, game.seconds);
   if (game.boss) drawRoomBoss(ctx, game.boss, game.seconds);
+  if (game.bossDeath) drawBossDeath(ctx, game.bossDeath);
 
   // 3. Bullets: player shots as fireballs, enemy shots as iceballs (#42).
   for (const bullet of game.bullets) drawBullet(ctx, bullet);
@@ -64,6 +65,19 @@ export function drawGame(ctx, game) {
       ctx.textAlign = 'left';
       ctx.globalAlpha = 1;
     }
+  }
+
+  // 5.6. Exit hint: the record must be read before leaving (#8).
+  if (game.exitHint) {
+    const text = "Read the teacher's record first — press E by the glowing star";
+    ctx.font = 'bold 14px sans-serif';
+    const w = (ctx.measureText ? ctx.measureText(text).width : text.length * 7) + 28;
+    ctx.fillStyle = 'rgba(18, 22, 18, 0.82)';
+    ctx.fillRect((WIDTH - w) / 2, 44, w, 30);
+    ctx.fillStyle = '#ffd94d';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, WIDTH / 2, 64);
+    ctx.textAlign = 'left';
   }
 
   // 6. Message (game over / victory / room cleared).

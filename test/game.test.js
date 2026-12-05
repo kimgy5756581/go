@@ -93,6 +93,10 @@ test('clearing a room and touching the exit moves to the next room', () => {
   const game = new Game(seededRandom());
   game.start();
   game.enemies = []; // room cleared
+  game.update(0.016, makeInput()); // cleared: the record wakes
+  standOnFirstRecord(game);
+  game.interact(); // read record 1 first (#8)
+  game.closeLog();
   game.player.x = 900; // inside the exit (884-920, 230-310)
   game.player.y = 270;
 
@@ -368,6 +372,46 @@ test('pressing E again closes the open record', () => {
   game.interact();
 
   assert.equal(game.state, 'playing');
+});
+
+test('the exit stays shut until the room record is read', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.update(0.016, makeInput()); // cleared, record 1 unread
+  game.player.x = 900;
+  game.player.y = 270;
+
+  game.update(0.016, makeInput());
+  assert.equal(game.roomIndex, 0); // still in room 1
+  assert.equal(game.exitHint, true);
+
+  standOnFirstRecord(game);
+  game.interact();
+  game.closeLog();
+  game.player.x = 900;
+  game.player.y = 270;
+  game.update(0.016, makeInput());
+  assert.equal(game.roomIndex, 1);
+  assert.equal(game.exitHint, false);
+});
+
+test('killing a boss starts the death animation, and winter victory waits for it', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7); // winter boss room
+  game.boss.hp = 20;
+  game.boss.nextSummon = 2;
+  game.bullets.push(makeProjectile(game.boss.x, game.boss.y, 0, 0, false, 20));
+
+  game.update(0.016, makeInput());
+  assert.equal(game.boss.hp, 0);
+  assert.ok(game.bossDeath); // death motion playing
+  assert.equal(game.state, 'playing'); // victory waits for the animation
+
+  game.update(1, makeInput()); // animation over
+  assert.equal(game.bossDeath, null);
+  assert.equal(game.state, 'victory');
 });
 
 test('a new run starts with no records found', () => {

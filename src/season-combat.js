@@ -208,6 +208,40 @@ export function updateRoomBoss(boss, player, blocks, dt) {
   return updateBoss(boss, dt, player, blocks);
 }
 
+export const BOSS_DEATH_SECONDS = 0.9;
+
+// Boss death motion: the sprite sinks and shrinks while fading out, with
+// a burst of season-colored motes. Pure drawing; game.js owns the clock.
+export function drawBossDeath(ctx, fx) {
+  const p = Math.min(1, fx.t / BOSS_DEATH_SECONDS);
+  const profile = LOADOUTS[fx.season]?.boss;
+  const sinkY = fx.y + p * 18;
+  ctx.save();
+  ctx.globalAlpha = 1 - p;
+  ctx.translate(fx.x, sinkY);
+  ctx.scale(1 - p * 0.3, 1 - p * 0.3);
+  ctx.translate(-fx.x, -sinkY);
+  if (profile) {
+    drawSeasonMonster(ctx, { kind: 'boss', season: fx.season, x: fx.x, y: sinkY, r: fx.r, hp: 1, flash: 0, phase: 'ready', profile }, 0);
+  } else {
+    drawBoss(ctx, { x: fx.x, y: sinkY, r: fx.r, hp: 1, flash: 0 }, 0);
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.globalAlpha = 1 - p;
+  ctx.fillStyle = profile?.color ?? '#f4b8cc';
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2 + (i % 3) * 0.35;
+    const dist = p * (36 + (i % 5) * 16);
+    const radius = Math.max(0, 5 * (1 - p)) + 1;
+    ctx.beginPath();
+    ctx.arc(fx.x + Math.cos(angle) * dist, fx.y + Math.sin(angle) * dist - p * 10, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawRoomEnemy(ctx, entity, seconds) {
   if (!entity.profile) return drawEnemy(ctx, entity, seconds);
   drawSeasonMonster(ctx, entity, seconds);
