@@ -77,29 +77,34 @@ export function updatePlayer(player, input, blocks, dt) {
     player.walkTime = 0;
   }
 
-  // Blink (#61): Shift dashes in the movement direction (aim direction
-  // when standing still), stepped with blocked() so it stops at walls.
+  // Blink (#61): Shift dashes in the direction Sua is facing (the
+  // aim-based 4-direction facing). The dash steps along that line and
+  // lands on the farthest clear spot within BLINK_DISTANCE: a thin
+  // obstacle is crossed over, a thick one stops her in front of it,
+  // and the landing spot is never inside an obstacle.
   player.blinkCooldown = Math.max(0, (player.blinkCooldown ?? 0) - dt);
   player.blinkTrail = (player.blinkTrail ?? [])
     .map((g) => ({ ...g, age: g.age + dt }))
     .filter((g) => g.age < BLINK_TRAIL_SECONDS);
   const shiftHeld = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
   if (player.blinkUnlocked && shiftHeld && !player.prevShift && player.blinkCooldown <= 0) {
-    let bx = dx, by = dy;
-    if (len === 0) {
-      const ax = input.aim.x - player.x, ay = input.aim.y - player.y;
-      const alen = Math.hypot(ax, ay) || 1;
-      bx = ax / alen; by = ay / alen;
-    }
+    const ax = input.aim.x - player.x, ay = input.aim.y - player.y;
+    let bx = 0, by = 0;
+    if (Math.abs(ax) >= Math.abs(ay) && ax !== 0) bx = Math.sign(ax);
+    else if (ay !== 0) by = Math.sign(ay);
+    else if (player.facing === DIRECTION.left) bx = -1;
+    else if (player.facing === DIRECTION.right) bx = 1;
+    else if (player.facing === DIRECTION.up) by = -1;
+    else by = 1;
     const startX = player.x, startY = player.y;
     const step = player.r / 2;
-    let travelled = 0;
-    while (travelled < BLINK_DISTANCE) {
-      const nx = player.x + bx * step, ny = player.y + by * step;
-      if (blocked(nx, ny, player.r, blocks || [])) break;
-      player.x = nx; player.y = ny;
-      travelled += step;
+    let landX = startX, landY = startY;
+    for (let d = step; d <= BLINK_DISTANCE; d += step) {
+      const nx = startX + bx * d, ny = startY + by * d;
+      if (!blocked(nx, ny, player.r, blocks || [])) { landX = nx; landY = ny; }
     }
+    const travelled = Math.hypot(landX - startX, landY - startY);
+    player.x = landX; player.y = landY;
     if (travelled > 0) {
       player.blinkTrail = [
         { x: startX, y: startY, age: 0 },
