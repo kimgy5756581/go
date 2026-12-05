@@ -55,8 +55,6 @@ winter boss to set the seasons right.
 
 ## Known limitations
 
-- Bullets currently pass through solid obstacles; making walls block bullets
-  is tracked in issue #43.
 - Record progress is not saved between page loads; each run starts fresh.
 - The ending sequence (winter record activation, final story scene, credits)
   is in progress in issue #56; the run currently ends when the winter boss
