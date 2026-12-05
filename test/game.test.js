@@ -190,7 +190,7 @@ test('blink grants brief invincibility', () => {
   assert.ok(game.player.invincible > 0.1);
 });
 
-test('blink follows the sprite facing, including the attack pose', () => {
+test('blink follows the sprite facing, not the attack pose', () => {
   const game = new Game(seededRandom());
   game.start();
   game.player.blinkUnlocked = true;
@@ -198,9 +198,12 @@ test('blink follows the sprite facing, including the attack pose', () => {
   game.blocks = []; // clear lane: this test is about the dash, not obstacles
   game.player.x = 480;
   game.player.y = 270;
-  // Walk down so the sprite faces down, then blink with the aim elsewhere.
+  // Walk down so the sprite faces down, fire upward (attack pose up),
+  // then blink: it still goes down, following the sprite facing only.
   game.update(0.016, makeInput({ keys: new Set(['KeyS']), aim: { x: 480, y: 100 } }));
   const facedY = game.player.y;
+  game.update(0.016, makeInput({ firing: true, aim: { x: 480, y: 100 } }));
+  assert.ok(game.player.attackTime > 0); // attack pose is up right now
   game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']), aim: { x: 480, y: 100 } }));
   assert.ok(Math.abs(game.player.x - 480) < 2);
   assert.ok(Math.abs(game.player.y - (facedY + 130)) < 12);

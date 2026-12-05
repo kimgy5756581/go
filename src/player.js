@@ -77,9 +77,9 @@ export function updatePlayer(player, input, blocks, dt) {
     player.walkTime = 0;
   }
 
-  // Blink (#61): Shift dashes in the direction Sua's sprite faces
-  // (the attack pose facing while it shows, otherwise her movement
-  // facing — not the mouse aim). The dash steps along that line and
+  // Blink (#61): Shift dashes in Sua's sprite facing direction (her
+  // movement facing — not the mouse aim, not the attack pose). The
+  // dash steps along that line and
   // lands on the farthest clear spot within BLINK_DISTANCE: a thin
   // obstacle is crossed over, a thick one stops her in front of it,
   // and the landing spot is never inside an obstacle.
@@ -89,7 +89,7 @@ export function updatePlayer(player, input, blocks, dt) {
     .filter((g) => g.age < BLINK_TRAIL_SECONDS);
   const shiftHeld = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
   if (player.blinkUnlocked && shiftHeld && !player.prevShift && player.blinkCooldown <= 0) {
-    const spriteFacing = player.attackTime > 0 ? player.attackFacing : player.facing;
+    const spriteFacing = player.facing;
     let bx = 0, by = 0;
     if (spriteFacing === DIRECTION.left) bx = -1;
     else if (spriteFacing === DIRECTION.right) bx = 1;
