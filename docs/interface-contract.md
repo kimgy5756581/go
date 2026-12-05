@@ -116,7 +116,6 @@ const input = {
   `music.js`). Silence before pressing M is by design, not a bug.
 - Sound effects are synthesized in `sfx.js` (no audio files) and
   default to ON; `N` toggles them (PR #70).
-
 - Each room has one track (`assets/music/<musicId>.mp3`); `game.js`
   calls `playMusic(layout.musicId)` when a room loads. A missing file
   only logs a warning; the game never stops for music.
