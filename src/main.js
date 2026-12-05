@@ -3,6 +3,7 @@ import { Game } from './game.js';
 import { drawGame } from './render.js';
 import { createUI } from './ui.js';
 import { setMusicEnabled, isMusicEnabled, playMusic } from './music.js';
+import { unlockSfx, setSfxEnabled, isSfxEnabled } from './sfx.js';
 import { ROOM_LAYOUTS } from './rooms.js';
 
 const MAX_DT = 0.05; // seconds
@@ -26,6 +27,7 @@ function updateAim(event) {
 
 canvas.addEventListener('pointermove', updateAim);
 canvas.addEventListener('pointerdown', (event) => {
+  unlockSfx();
   if (event.button !== 0) return; // left button only
   updateAim(event);
   input.firing = true;
@@ -34,11 +36,12 @@ canvas.addEventListener('pointerdown', (event) => {
 window.addEventListener('pointerup', () => { input.firing = false; });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
-window.addEventListener('keydown', (event) => input.keys.add(event.code));
+window.addEventListener('keydown', (event) => { unlockSfx(); input.keys.add(event.code); });
 window.addEventListener('keyup', (event) => input.keys.delete(event.code));
 // M: music on/off. Sound defaults OFF (common rules §7). Turning it on
 // starts the current room's track; game.js switches tracks on room change.
 window.addEventListener('keydown', (event) => {
+  if (event.code === 'KeyN') { setSfxEnabled(!isSfxEnabled()); return; }
   if (event.code !== 'KeyM') return;
   const on = !isMusicEnabled();
   setMusicEnabled(on);
