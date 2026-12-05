@@ -32,6 +32,7 @@ export class Game {
     this.random = random;
     this.state = 'title'; // 'title' | 'playing' | 'log' | 'ending' | 'over' | 'victory'
     this.seconds = 0;
+    this.prevR = false; // R held last frame; R acts on fresh presses only
     this.reset();
   }
 
@@ -126,9 +127,14 @@ export class Game {
 
   // input is the object main.js fills: { keys, aim, firing } (#5)
   update(dt, input) {
+    // R acts on a fresh press only. A held R must not skip the ending
+    // credits and then restart the run from the victory screen.
+    const rDown = input.keys.has('KeyR');
+    const rPressed = rDown && !this.prevR;
+    this.prevR = rDown;
     // After game over or victory, R starts a fresh run.
     if (this.state === 'over' || this.state === 'victory') {
-      if (input.keys.has('KeyR')) this.start();
+      if (rPressed) this.start();
       return;
     }
     // Nothing moves on the title screen or while a record is open ('log').
@@ -136,7 +142,7 @@ export class Game {
     // settle into the victory state. R skips ahead to the credits' end.
     if (this.state === 'ending') {
       this.endingT += dt;
-      if (input.keys.has('KeyR')) this.endingT = Math.max(this.endingT, ENDING_TOTAL_SECONDS);
+      if (rPressed) this.endingT = Math.max(this.endingT, ENDING_TOTAL_SECONDS);
       if (this.endingT >= ENDING_TOTAL_SECONDS) {
         this.state = 'victory';
         this.message = 'The seasons return! Press R to play again';
