@@ -13,10 +13,10 @@ not edit it without the owner's review.
 | Owner | Files |
 | --- | --- |
 | Member 1 (player & combat) | `src/player.js`, `src/projectile.js` |
-| Member 2 (enemies & boss) | `src/enemy.js`, `src/boss.js`, `src/season-combat.js`, `src/season-loadouts.js`, `src/monster-animation.js` |
-| Member 3 (rooms, items, music) | `src/rooms.js`, `src/items.js`, `src/music.js` |
-| Member 4 (progression, UI, story) | `src/game.js`, `src/render.js`, `src/ui.js`, `src/main.js`, `src/story.js` |
-| Shared | `src/logic.js` (shared helpers, see §2.3) |
+| Member 2 (enemies & boss) | `src/enemy.js`, `src/boss.js`, `src/season-combat.js`, `src/season-loadouts.js`, `src/monster-animation.js`, `src/boss-patterns.js` (PR #50) |
+| Member 3 (rooms, items, music) | `src/rooms.js`, `src/items.js`, `src/music.js`, `src/sfx.js` (PR #70) |
+| Member 4 (progression, UI, story) | `src/game.js`, `src/render.js`, `src/ui.js`, `src/story.js` |
+| Shared | `src/logic.js` (shared helpers, see §2.3); `src/main.js`, `index.html` (shared entry points, common rules 1.1 / CODEOWNERS) |
 
 ## 2. Shared rules
 
@@ -71,7 +71,7 @@ not edit it without the owner's review.
 - Movement collision: circles (player r12, chaser r14, shooter r13,
   bosses r42–48) are blocked by the walls and by every block, water
   included.
-- Bullet collision (decided in #43, landing in PR #60): bullets pass
+- Bullet collision (decided in #43, PR #60): bullets pass
   over water kinds (`stream`, `water`, `pool`, `frozen`) and are
   stopped by every other block kind by default. Movement collision is
   unchanged by this rule.
@@ -95,20 +95,28 @@ const input = {
 
 ## 6. Game states and room flow
 
-- States: `title`, `playing`, `over`, `victory`. (Reading a record adds
-  a `log` state that pauses the room — landing in PR #58.)
+- States: `title`, `playing`, `log`, `ending`, `over`, `victory`.
+  Reading a record enters `log`, which pauses the room (PR #58).
+  Closing the final record enters `ending` — a white fade into the
+  credits, then `victory` (PR #68, #56).
 - A room is cleared when no enemies remain and the boss (if any) is
-  defeated. The exit works only after the room is cleared.
-- Records stay dormant until their room is cleared, then ignite; the
-  winter record is the ending trigger (landing in PR #57; ending
-  sequence in #56).
+  defeated. The exit works only after the room is cleared and, in a
+  record room, after the record has been read (PR #68).
+- Records stay dormant until their room is cleared, then ignite
+  (ignition visuals in PR #57); the winter record is the ending
+  trigger, wired in `game.js` (PR #68).
 - The player keeps HP and item upgrades across rooms; only the position
-  resets. `R` starts a fresh run after game over or victory.
+  resets. `R` starts a fresh run after game over or victory, and skips
+  the ending fade; it acts on a fresh press only, so holding `R` never
+  chains the skip into a restart (PR #68).
 
 ## 7. Sound
 
-- Sound defaults to OFF. `M` toggles it (`setMusicEnabled` in
+- Music defaults to OFF. `M` toggles it (`setMusicEnabled` in
   `music.js`). Silence before pressing M is by design, not a bug.
+- Sound effects are synthesized in `sfx.js` (no audio files) and
+  default to ON; `N` toggles them (PR #70).
+
 - Each room has one track (`assets/music/<musicId>.mp3`); `game.js`
   calls `playMusic(layout.musicId)` when a room loads. A missing file
   only logs a warning; the game never stops for music.
