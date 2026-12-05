@@ -358,3 +358,91 @@ test('a new run starts with no records found', () => {
 
   assert.deepEqual(game.logsFound, []);
 });
+
+test('the second record grants a full Mana Shield', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.logsFound = [1];
+  game.loadRoom(2);
+  game.enemies = [];
+  game.boss = null;
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[2].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.player.shieldUnlocked, true);
+  assert.equal(game.player.shield, game.player.shieldMax);
+});
+
+test('the Mana Shield absorbs damage before HP and recharges', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.player.shieldUnlocked = true;
+  game.player.shield = 30;
+  const hp = game.player.hp;
+  game.hurtPlayer(10);
+  assert.equal(game.player.hp, hp);
+  assert.equal(game.player.shield, 20);
+  game.player.invincible = 0;
+  game.hurtPlayer(25);
+  assert.equal(game.player.shield, 0);
+  assert.equal(game.player.hp, hp - 5);
+  // Recharge waits out the 4 s delay, then refills at 12/s.
+  game.player.shieldDelay = 0;
+  game.update(1, makeInput());
+  assert.equal(game.player.shield, 12);
+});
+
+test('the third record grants Paralysis shots', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.logsFound = [1, 2];
+  game.loadRoom(4);
+  game.enemies = [];
+  game.boss = null;
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[4].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.player.paralyzeUnlocked, true);
+});
+
+test('every fourth shot is a paralysis bolt', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.blocks = [];
+  game.enemies = [];
+  game.player.paralyzeUnlocked = true;
+  const flags = [];
+  for (let i = 0; i < 4; i++) {
+    game.update(0.35, makeInput({ firing: true, aim: { x: game.player.x + 100, y: game.player.y } }));
+    const shot = game.bullets[game.bullets.length - 1];
+    flags.push(Boolean(shot?.paralyze));
+  }
+  assert.deepEqual(flags, [false, false, false, true]);
+});
+
+test('a paralyzed enemy is frozen and deals no contact damage', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  const enemy = game.enemies[0];
+  enemy.paralyzeT = 1.5;
+  enemy.x = game.player.x;
+  enemy.y = game.player.y;
+  const hp = game.player.hp;
+  game.update(0.1, makeInput());
+  assert.equal(enemy.x, game.player.x);
+  assert.equal(game.player.hp, hp);
+});
+
+test('a paralyzed boss fires no volley', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(1);
+  game.boss.paralyzeT = 0.7;
+  game.update(0.1, makeInput());
+  assert.equal(game.bullets.filter((b) => b.enemy).length, 0);
+  assert.ok(game.boss.paralyzeT < 0.7);
+});
