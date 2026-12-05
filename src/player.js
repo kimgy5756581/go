@@ -28,7 +28,10 @@ export function createPlayer() {
   return { x: 110, y: 270, r: 12, hp: maxHp, maxHp, speed: 185,
     damage: 20, fireInterval: 0.3, cooldown: 0, invincible: 0, facing: DIRECTION.down, walkTime: 0,
     attackTime: 0, attackFacing: DIRECTION.down, hitTime: 0, hitFacing: DIRECTION.down,
-    lastObservedHp: maxHp };
+    lastObservedHp: maxHp,
+    // Record abilities (#8): 2nd record = Mana Shield, 3rd = Paralysis shots.
+    shieldUnlocked: false, shield: 0, shieldMax: 30, shieldDelay: 0,
+    paralyzeUnlocked: false, shotCount: 0 };
 }
 
 export function showPlayerHitPose(player) {
@@ -40,6 +43,11 @@ export function showPlayerHitPose(player) {
 export function updatePlayer(player, input, blocks, dt) {
   player.attackTime = Math.max(0, (player.attackTime ?? 0) - dt);
   player.hitTime = Math.max(0, (player.hitTime ?? 0) - dt);
+  // Mana Shield: recharges 4 s after the last damage taken, 12 per second.
+  if (player.shieldUnlocked) {
+    if (player.shieldDelay > 0) player.shieldDelay -= dt;
+    else player.shield = Math.min(player.shieldMax, player.shield + 12 * dt);
+  }
 
   // The game loop owns damage and invincibility. React to applied HP loss.
   if (player.hp < player.lastObservedHp) {
@@ -95,13 +103,37 @@ export function updatePlayer(player, input, blocks, dt) {
     const shotX = Math.round(player.x - FRAME_SIZE / 2) + tip.x;
     const shotY = Math.round(player.y + player.r - FRAME_SIZE) + tip.y;
     const angle = Math.atan2(input.aim.y - shotY, input.aim.x - shotX);
-    return makeProjectile(shotX, shotY, angle, 520, false, player.damage);
+    const bullet = makeProjectile(shotX, shotY, angle, 520, false, player.damage);
+    player.shotCount = (player.shotCount ?? 0) + 1;
+    // Paralysis (3rd record): every 4th shot stuns what it hits.
+    if (player.paralyzeUnlocked && player.shotCount % 4 === 0) bullet.paralyze = true;
+    return bullet;
   }
  
   return null; // No shot this frame
 }
 
 export function drawPlayer(ctx, player, seconds = 0) {
+  // Mana Shield: a cyan ring while shield remains, plus a shield bar.
+  if (player.shieldUnlocked && player.shield > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.25 + 0.45 * (player.shield / player.shieldMax);
+    ctx.strokeStyle = '#6fd8ff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.r + 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (player.shieldUnlocked) {
+    const w = 30;
+    ctx.save();
+    ctx.fillStyle = 'rgba(24, 39, 51, 0.6)';
+    ctx.fillRect(player.x - w / 2, player.y - player.r - 23, w, 4);
+    ctx.fillStyle = '#6fd8ff';
+    ctx.fillRect(player.x - w / 2, player.y - player.r - 23, w * Math.max(0, player.shield / player.shieldMax), 4);
+    ctx.restore();
+  }
   const combatReady = combatSprite?.complete && combatSprite.naturalWidth > 0;
   const showingHit = combatReady && player.hitTime > 0;
   if (!showingHit && player.invincible > 0 && Math.floor(seconds * 10) % 2 === 0) {
