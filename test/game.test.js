@@ -57,6 +57,27 @@ test('holding fire while playing adds a bullet', () => {
   assert.equal(game.bullets.length, 1);
 });
 
+test('the boss death motion plays before the winter victory lands', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7);
+  game.enemies = [];
+  game.boss.hp = 20;
+  game.boss.nextSummon = 2; // both waves already used
+  game.player.x = 480;
+  game.player.y = 270;
+  game.boss.x = 480;
+  game.boss.y = 200;
+  game.update(0.016, makeInput({ firing: true, aim: { x: 480, y: 200 } }));
+  for (let i = 0; i < 40 && game.boss.hp > 0; i++) game.update(0.016, makeInput());
+  assert.equal(game.boss.hp, 0);
+  assert.ok(game.bossDeath);
+  assert.equal(game.state, 'playing'); // victory waits for the motion
+  game.update(1, makeInput());
+  assert.equal(game.bossDeath, null);
+  assert.equal(game.state, 'victory');
+});
+
 test('a bullet whose life runs out is removed', () => {
   const game = new Game();
   game.start();
@@ -231,6 +252,8 @@ for (const room of [1, 3, 5, 7]) {
     assert.equal(boss.hp, 0);
     assert.equal(game.enemies.length, 0);
     assert.equal(game.cleared, true);
+    assert.ok(game.bossDeath); // death motion starts on the killing hit
+    game.update(1, makeInput()); // let the death motion finish
     assert.equal(game.state, room === 7 ? 'victory' : 'playing');
   });
 }

@@ -8,7 +8,7 @@
 import { createPlayer, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
 import { enemyContact, enemyProjectileHit } from './enemy.js';
-import { createRoomBoss, createRoomEnemy, damageRoomBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
+import { BOSS_DEATH_SECONDS, createRoomBoss, createRoomEnemy, damageRoomBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
@@ -38,6 +38,7 @@ export class Game {
     this.score = 0;
     this.over = false;
     this.cleared = false;
+    this.bossDeath = null;
     this.message = '';
     this.loadRoom(0);
   }
@@ -60,6 +61,7 @@ export class Game {
     this.boss = layout.enemyCount === 0 ? createRoomBoss(layout.season) : null;
     this.bullets = [];
     this.cleared = false;
+    this.bossDeath = null;
   }
 
   start() {
@@ -76,6 +78,12 @@ export class Game {
     }
     if (this.state !== 'playing') return;
     this.seconds += dt;
+
+    // 0a. Advance the boss death motion clock.
+    if (this.bossDeath) {
+      this.bossDeath.t += dt;
+      if (this.bossDeath.t >= BOSS_DEATH_SECONDS) this.bossDeath = null;
+    }
 
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
     const shot = updatePlayer(this.player, input, this.blocks, dt);
@@ -106,7 +114,12 @@ export class Game {
       if (bullet.life > 0 && this.boss && this.boss.hp > 0 && hits(bullet, this.boss)) {
         this.enemies.push(...damageRoomBoss(this.boss, bullet.damage, this.player, this.blocks, this.roomIndex));
         bullet.life = 0;
-        if (this.boss.hp <= 0) this.score += SCORE_BOSS;
+        if (this.boss.hp <= 0) {
+          this.score += SCORE_BOSS;
+          if (!this.bossDeath) {
+            this.bossDeath = { x: this.boss.x, y: this.boss.y, r: this.boss.r, season: this.boss.season, profile: this.boss.profile ?? null, t: 0 };
+          }
+        }
       }
     }
     this.bullets = this.bullets.filter((b) => b.life > 0);
@@ -163,7 +176,7 @@ export class Game {
     }
 
     // The last room ends the run when its boss is defeated.
-    if (this.roomIndex === LAST_ROOM_INDEX && this.boss && this.cleared) {
+    if (this.roomIndex === LAST_ROOM_INDEX && this.boss && this.cleared && !this.bossDeath) {
       this.state = 'victory';
       this.message = 'The seasons return! Press R to play again';
       return;

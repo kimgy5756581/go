@@ -2,7 +2,7 @@
 // Each owner draws their own things; render.js only sets the order.
 import { WIDTH, HEIGHT } from './game.js';
 import { drawRoom } from './rooms.js';
-import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
+import { drawRoomEnemy, drawRoomBoss, drawBossDeath } from './season-combat.js';
 import { drawPlayer } from './player.js';
 
 // Bullet looks (#42). Only the drawing gets bigger: the hitbox is bullet.r,
@@ -23,6 +23,7 @@ export function drawGame(ctx, game) {
   // 2. Enemies and the boss.
   for (const enemy of game.enemies) drawRoomEnemy(ctx, enemy, game.seconds);
   if (game.boss) drawRoomBoss(ctx, game.boss, game.seconds);
+  if (game.bossDeath) drawBossDeath(ctx, game.bossDeath);
 
   // 3. Bullets: player shots as fireballs, enemy shots as iceballs (#42).
   for (const bullet of game.bullets) drawBullet(ctx, bullet);
