@@ -59,3 +59,70 @@ test('updatePlayer: 플레이 영역 밖으로 나가지 않는다', () => {
   }
   assert.ok(player.x <= 920 - player.r, `player.x = ${player.x}`);
 });
+
+test('Blink follows the last movement direction after firing while stationary', () => {
+  const player = createPlayer();
+  player.blinkUnlocked = true;
+  updatePlayer(player, input(['KeyD']), [], 0.1);
+
+  const shot = updatePlayer(player, {
+    ...input([], true),
+    aim: { x: 0, y: player.y },
+  }, [], 0);
+  assert.ok(shot.vx < 0);
+  assert.notEqual(player.attackFacing, player.moveFacing);
+
+  const { x, y } = player;
+  updatePlayer(player, input(['ShiftLeft']), [], 0);
+  assert.equal(player.x, x + 130);
+  assert.equal(player.y, y);
+});
+
+test('Blink crosses a thin block when there is room to land beyond it', () => {
+  const player = createPlayer();
+  player.blinkUnlocked = true;
+  const { x, y } = player;
+  const blocks = [{ x: x - 20, y: y + 40, w: 40, h: 20 }];
+
+  updatePlayer(player, input(['ShiftLeft']), blocks, 0);
+
+  assert.equal(player.y, y + 130);
+  assert.equal(blocked(player.x, player.y, player.r, blocks), false);
+});
+
+test('Blink stops before a thick block when the far side is out of range', () => {
+  const player = createPlayer();
+  player.blinkUnlocked = true;
+  const { x, y } = player;
+  const blocks = [{ x: x - 20, y: y + 40, w: 40, h: 120 }];
+
+  updatePlayer(player, input(['ShiftLeft']), blocks, 0);
+
+  assert.equal(player.y, blocks[0].y - player.r);
+  assert.equal(blocked(player.x, player.y, player.r, blocks), false);
+});
+
+test('Blink blocks new presses during cooldown and requires a fresh press afterward', () => {
+  const player = createPlayer();
+  player.y = 100;
+  player.blinkUnlocked = true;
+  const shift = input(['ShiftRight']);
+
+  updatePlayer(player, shift, [], 0);
+  assert.equal(player.y, 230);
+  assert.equal(player.blinkCooldown, 3);
+
+  updatePlayer(player, input([]), [], 1);
+  updatePlayer(player, shift, [], 1);
+  assert.equal(player.y, 230);
+  assert.equal(player.blinkCooldown, 1);
+
+  updatePlayer(player, shift, [], 1);
+  assert.equal(player.y, 230);
+  assert.equal(player.blinkCooldown, 0);
+
+  updatePlayer(player, input([]), [], 0);
+  updatePlayer(player, shift, [], 0);
+  assert.equal(player.y, 360);
+  assert.equal(player.blinkCooldown, 3);
+});
