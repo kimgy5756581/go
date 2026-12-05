@@ -36,7 +36,7 @@ export function createPlayer() {
   return { x: 110, y: 270, r: 12, hp: maxHp, maxHp, speed: 185,
     damage: 20, fireInterval: 0.3, cooldown: 0, invincible: 0, facing: DIRECTION.down, walkTime: 0,
     attackTime: 0, attackFacing: DIRECTION.down, hitTime: 0, hitFacing: DIRECTION.down,
-    blinkCooldown: 0, blinkTrail: [], prevShift: false, blinkUnlocked: false,
+    blinkCooldown: 0, blinkTrail: [], prevShift: false, blinkUnlocked: false, moveFacing: DIRECTION.down,
     lastObservedHp: maxHp };
 }
 
@@ -72,14 +72,16 @@ export function updatePlayer(player, input, blocks, dt) {
     } else {
       player.facing = dy < 0 ? DIRECTION.up : DIRECTION.down;
     }
+    player.moveFacing = player.facing; // last movement direction (blink uses this)
     player.walkTime += dt;
   } else {
     player.walkTime = 0;
   }
 
-  // Blink (#61): Shift dashes in Sua's sprite facing direction (her
-  // movement facing — not the mouse aim, not the attack pose). The
-  // dash steps along that line and
+  // Blink (#61): Shift dashes in Sua's movement facing direction
+  // (moveFacing — not the mouse aim, not the attack pose; firing while
+  // standing still turns her sprite but not her blink). The dash
+  // steps along that line and
   // lands on the farthest clear spot within BLINK_DISTANCE: a thin
   // obstacle is crossed over, a thick one stops her in front of it,
   // and the landing spot is never inside an obstacle.
@@ -89,7 +91,7 @@ export function updatePlayer(player, input, blocks, dt) {
     .filter((g) => g.age < BLINK_TRAIL_SECONDS);
   const shiftHeld = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
   if (player.blinkUnlocked && shiftHeld && !player.prevShift && player.blinkCooldown <= 0) {
-    const spriteFacing = player.facing;
+    const spriteFacing = player.moveFacing ?? player.facing;
     let bx = 0, by = 0;
     if (spriteFacing === DIRECTION.left) bx = -1;
     else if (spriteFacing === DIRECTION.right) bx = 1;
