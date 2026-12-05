@@ -221,6 +221,56 @@ test('the exit stays shut while the room record is unread', () => {
   assert.equal(game.roomIndex, 1); // gate opens after reading
 });
 
+test('a record cannot be read before the room is cleared', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  assert.equal(game.cleared, false);
+  assert.equal(game.readableLog(), null); // dormant until the room is cleared
+  game.interact();
+  assert.equal(game.state, 'playing');
+  assert.deepEqual(game.logsFound, []);
+  game.enemies = [];
+  game.update(0, makeInput());
+  assert.equal(game.cleared, true);
+  assert.equal(game.readableLog().id, log.id);
+  game.interact();
+  assert.equal(game.state, 'log');
+});
+
+test('holding R through the ending neither skips the credits nor restarts', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7);
+  game.boss.hp = 0;
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.state, 'log');
+  const heldR = makeInput({ keys: new Set(['KeyR']) });
+  game.update(0.016, heldR); // R already down before the ending starts
+  game.closeLog();
+  assert.equal(game.state, 'ending');
+  game.update(0.016, heldR);
+  assert.equal(game.state, 'ending'); // held R does not skip
+  game.update(0.016, heldR);
+  assert.equal(game.state, 'ending');
+  game.update(0.016, makeInput()); // release R
+  game.update(0.016, heldR); // fresh press skips to the credits' end
+  assert.equal(game.state, 'victory');
+  game.update(0.016, heldR);
+  assert.equal(game.state, 'victory'); // still holding: no restart
+  assert.equal(game.roomIndex, 7);
+  game.update(0.016, makeInput()); // release R
+  game.update(0.016, heldR); // fresh press restarts the run
+  assert.equal(game.state, 'playing');
+  assert.equal(game.roomIndex, 0);
+});
+
 test('R skips the ending fade to the credits end', () => {
   const game = new Game(seededRandom());
   game.start();
