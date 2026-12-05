@@ -1,5 +1,5 @@
 import { makeProjectile } from './projectile.js';
-import { resolveCircle } from './logic.js';
+import { blocked, resolveCircle } from './logic.js';
 
 const FRAME_SIZE = 48;
 const SPRITE_SCALE = 1.5;
@@ -94,9 +94,22 @@ export function updatePlayer(player, input, blocks, dt) {
       if (len === 0) player.facing = player.attackFacing;
     }
     const tip = WAND_TIP[facing];
-    const shotX = player.x - DRAW_SIZE / 2 + tip.x * SPRITE_SCALE;
-    const shotY = player.y + player.r - DRAW_SIZE + tip.y * SPRITE_SCALE;
+    let shotX = player.x - DRAW_SIZE / 2 + tip.x * SPRITE_SCALE;
+    let shotY = player.y + player.r - DRAW_SIZE + tip.y * SPRITE_SCALE;
     const angle = Math.atan2(input.aim.y - shotY, input.aim.x - shotX);
+    // The wand tip can sit inside a wall when Sua hugs an end wall, which
+    // would kill the bullet on its first frame even for diagonal shots
+    // aimed into the room. Walk the spawn point along the aim direction
+    // to the first clear spot (falling back to Sua's center).
+    if (blocked(shotX, shotY, 3, blocks)) {
+      let clear = false;
+      for (let d = 3; d <= 36 && !clear; d += 3) {
+        const cx = shotX + Math.cos(angle) * d;
+        const cy = shotY + Math.sin(angle) * d;
+        if (!blocked(cx, cy, 3, blocks)) { shotX = cx; shotY = cy; clear = true; }
+      }
+      if (!clear) { shotX = player.x; shotY = player.y; }
+    }
     return makeProjectile(shotX, shotY, angle, 520, false, player.damage);
   }
  
