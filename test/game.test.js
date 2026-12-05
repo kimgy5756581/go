@@ -114,9 +114,12 @@ test('Shift blink moves Sua about 130px in the direction she faces', () => {
   game.blocks = []; // clear lane: this test is about the dash, not obstacles
   game.player.x = 300;
   game.player.y = 270;
-  // Moving left but aiming right: she faces right, so the blink goes right.
-  game.update(0.016, makeInput({ keys: new Set(['KeyA', 'ShiftLeft']), aim: { x: 600, y: 270 } }));
-  assert.ok(Math.abs(game.player.x - 430) < 12);
+  // Moving left sets the sprite facing left; aiming right does not
+  // change it, so the blink goes left (sprite facing, not aim).
+  game.update(0.016, makeInput({ keys: new Set(['KeyA']), aim: { x: 600, y: 270 } }));
+  const facedX = game.player.x;
+  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']), aim: { x: 600, y: 270 } }));
+  assert.ok(Math.abs(game.player.x - (facedX - 130)) < 12);
   assert.ok(game.player.blinkCooldown > 2.9);
 });
 
@@ -128,13 +131,15 @@ test('blink crosses a thin obstacle but stops in front of a thick one', () => {
   game.player.x = 300;
   game.player.y = 270;
   game.blocks = [{ x: 360, y: 240, w: 20, h: 60 }]; // 20px wall: crossable
-  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']), aim: { x: 600, y: 270 } }));
+  game.update(0.016, makeInput({ keys: new Set(['KeyD']) })); // sprite faces right
+  game.player.x = 300;
+  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']) }));
   assert.ok(game.player.x > 392); // landed past the wall (360+20+12)
   game.player.blinkCooldown = 0;
   game.player.x = 300;
   game.blocks = [{ x: 360, y: 240, w: 120, h: 60 }]; // 120px wall: not crossable
   game.update(0.016, makeInput()); // release Shift
-  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']), aim: { x: 600, y: 270 } }));
+  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']) }));
   assert.ok(game.player.x < 360 - 12 + 1); // stopped in front, never inside
   assert.ok(game.player.x > 300);
 });
@@ -147,7 +152,8 @@ test('blink stops at the end wall instead of crossing it', () => {
   game.blocks = []; // clear lane: this test is about the dash, not obstacles
   game.player.x = 850;
   game.player.y = 270;
-  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']), aim: { x: 950, y: 270 } }));
+  game.update(0.016, makeInput({ keys: new Set(['KeyD']) })); // sprite faces right
+  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']) }));
   assert.ok(game.player.x <= 920 - 12 + 1);
   assert.ok(game.player.x > 850);
 });
@@ -184,7 +190,7 @@ test('blink grants brief invincibility', () => {
   assert.ok(game.player.invincible > 0.1);
 });
 
-test('blink snaps to the facing direction (aim cardinal)', () => {
+test('blink follows the sprite facing, including the attack pose', () => {
   const game = new Game(seededRandom());
   game.start();
   game.player.blinkUnlocked = true;
@@ -192,10 +198,12 @@ test('blink snaps to the facing direction (aim cardinal)', () => {
   game.blocks = []; // clear lane: this test is about the dash, not obstacles
   game.player.x = 480;
   game.player.y = 270;
-  // Aiming down-right, mostly down: she faces down, so the blink goes down.
-  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']), aim: { x: 520, y: 470 } }));
+  // Walk down so the sprite faces down, then blink with the aim elsewhere.
+  game.update(0.016, makeInput({ keys: new Set(['KeyS']), aim: { x: 480, y: 100 } }));
+  const facedY = game.player.y;
+  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']), aim: { x: 480, y: 100 } }));
   assert.ok(Math.abs(game.player.x - 480) < 2);
-  assert.ok(Math.abs(game.player.y - 400) < 12);
+  assert.ok(Math.abs(game.player.y - (facedY + 130)) < 12);
 });
 
 test('a bullet whose life runs out is removed', () => {
