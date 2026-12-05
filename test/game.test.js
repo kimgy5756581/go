@@ -236,6 +236,8 @@ for (const room of [1, 3, 5, 7]) {
     assert.equal(boss.hp, 0);
     assert.equal(game.enemies.length, 0);
     assert.equal(game.cleared, true);
+    assert.ok(game.bossDeath); // death motion plays before any victory
+    game.update(1, makeInput()); // let the death animation finish
     assert.equal(game.state, room === 7 ? 'victory' : 'playing');
   });
 }
