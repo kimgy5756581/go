@@ -20,6 +20,8 @@ export const HIT_INVINCIBLE = 0.85;
 export const SCORE_CHASER = 100;
 export const SCORE_BOSS = 1000;
 export const READ_DISTANCE = 40; // how close Sua must be to read a teacher's record (#8)
+export const ENDING_FADE_SECONDS = 2.5; // white fade after the final record (#56)
+export const ENDING_TOTAL_SECONDS = 9; // fade + credits, then the victory state
 const LAST_ROOM_INDEX = ROOM_LAYOUTS.length - 1;
 
 export class Game {
@@ -27,7 +29,7 @@ export class Game {
   // are deterministic; the game uses Math.random by default.
   constructor(random = Math.random) {
     this.random = random;
-    this.state = 'title'; // 'title' | 'playing' | 'log' | 'over' | 'victory'
+    this.state = 'title'; // 'title' | 'playing' | 'log' | 'ending' | 'over' | 'victory'
     this.seconds = 0;
     this.reset();
   }
@@ -44,6 +46,7 @@ export class Game {
     this.openLog = null; // id of the record on screen, or null
     this.bossDeath = null; // boss death animation state {x, y, r, season, t}, or null
     this.exitHint = false; // true while touching the exit with an unread record
+    this.endingT = null; // seconds into the ending sequence (#56), or null
     this.loadRoom(0);
   }
 
@@ -68,6 +71,7 @@ export class Game {
     this.cleared = false;
     this.bossDeath = null;
     this.exitHint = false;
+    this.endingT = null;
   }
 
   start() {
@@ -107,8 +111,17 @@ export class Game {
 
   closeLog() {
     if (this.state !== 'log') return;
+    const layout = ROOM_LAYOUTS[this.roomIndex];
+    const wasFinal = layout.log?.final && this.openLog === layout.log.id;
     this.openLog = null;
-    this.state = 'playing';
+    if (wasFinal) {
+      // The winter record is the ending trigger (#56): closing the final
+      // letter starts the white fade into the credits.
+      this.state = 'ending';
+      this.endingT = 0;
+    } else {
+      this.state = 'playing';
+    }
   }
 
   // input is the object main.js fills: { keys, aim, firing } (#5)
@@ -116,6 +129,17 @@ export class Game {
     // After game over or victory, R starts a fresh run.
     if (this.state === 'over' || this.state === 'victory') {
       if (input.keys.has('KeyR')) this.start();
+      return;
+    }
+    // The ending sequence (#56): fade to white, roll the credits, then
+    // settle into the victory state. R skips ahead to the credits' end.
+    if (this.state === 'ending') {
+      this.endingT += dt;
+      if (input.keys.has('KeyR')) this.endingT = Math.max(this.endingT, ENDING_TOTAL_SECONDS);
+      if (this.endingT >= ENDING_TOTAL_SECONDS) {
+        this.state = 'victory';
+        this.message = 'The seasons return! Press R to play again';
+      }
       return;
     }
     // Nothing moves on the title screen or while a record is open ('log').
@@ -219,13 +243,9 @@ export class Game {
       this.cleared = true;
     }
 
-    // The last room ends the run when its boss is defeated (after the
-    // death animation finishes, so the finale is visible).
-    if (this.roomIndex === LAST_ROOM_INDEX && this.boss && this.cleared && !this.bossDeath) {
-      this.state = 'victory';
-      this.message = 'The seasons return! Press R to play again';
-      return;
-    }
+    // The last room has no exit and no instant victory: defeating the
+    // winter boss ignites the final record, and reading it starts the
+    // ending sequence (#56, see closeLog).
     // The exit is enabled after the encounter is cleared. A room with a
     // teacher's record also requires reading it first (#8): the letters
     // are the story, so the exit stays shut until the record is read.
@@ -236,8 +256,8 @@ export class Game {
         if (this.unreadRecord()) {
           this.exitHint = true;
         } else if (this.roomIndex === LAST_ROOM_INDEX) {
-          this.state = 'victory';
-          this.message = 'The seasons return! Press R to play again';
+          this.state = 'ending';
+          this.endingT = 0;
           return;
         } else {
           this.loadRoom(this.roomIndex + 1);

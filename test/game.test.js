@@ -263,6 +263,14 @@ for (const room of [1, 3, 5, 7]) {
     assert.equal(game.cleared, true);
     assert.ok(game.bossDeath); // death motion plays before any victory
     game.update(1, makeInput()); // let the death animation finish
+    if (room === 7) {
+      const log = ROOM_LAYOUTS[7].log;
+      game.player.x = log.x;
+      game.player.y = log.y;
+      game.interact();
+      game.closeLog();
+      game.update(10, makeInput()); // ending fade + credits
+    }
     assert.equal(game.state, room === 7 ? 'victory' : 'playing');
   });
 }
@@ -279,7 +287,7 @@ test('an enemy bullet hurts the player', () => {
   assert.equal(game.bullets.length, 0);
 });
 
-test('the winter exit is locked until boss defeat, which wins the run', () => {
+test('the winter room ends through the final record, not the boss kill alone', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(7);
@@ -289,6 +297,16 @@ test('the winter exit is locked until boss defeat, which wins the run', () => {
   assert.equal(game.state, 'playing');
   game.boss.hp = 0;
   game.update(0, makeInput());
+  assert.equal(game.cleared, true);
+  assert.equal(game.state, 'playing'); // the final record ignites; no instant victory
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.state, 'log');
+  game.closeLog();
+  assert.equal(game.state, 'ending'); // white fade + credits (#56)
+  game.update(10, makeInput());
   assert.equal(game.state, 'victory');
 });
 
@@ -436,8 +454,17 @@ test('killing a boss starts the death animation, and winter victory waits for it
   assert.ok(game.bossDeath); // death motion playing
   assert.equal(game.state, 'playing'); // victory waits for the animation
 
-  game.update(1, makeInput()); // animation over
+  game.update(1, makeInput()); // animation over; the final record is lit
   assert.equal(game.bossDeath, null);
+  assert.equal(game.state, 'playing');
+
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  game.closeLog();
+  assert.equal(game.state, 'ending');
+  game.update(10, makeInput());
   assert.equal(game.state, 'victory');
 });
 
