@@ -12,6 +12,7 @@ import { createRoomBoss, createRoomEnemy, updateRoomBoss, updateRoomEnemy } from
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
+import { playSfx } from './sfx.js';
 
 export const WIDTH = 960;
 export const HEIGHT = 540;
@@ -47,6 +48,8 @@ export class Game {
     this.openLog = null; // id of the record on screen, or null
     this.exitHint = false; // true while the exit is shut by an unread record
     this.endingT = null; // seconds into the ending sequence (#56), or null
+    this.abilityToast = 0; // seconds left on the ability-unlock banner
+    this.abilityBanner = ''; // banner text for the newest ability
     this.loadRoom(0);
   }
 
@@ -71,6 +74,7 @@ export class Game {
     this.cleared = false;
     this.exitHint = false;
     this.endingT = null;
+    this.abilityToast = 0;
   }
 
   start() {
@@ -98,6 +102,22 @@ export class Game {
     const log = this.readableLog();
     if (!log) return;
     this.logsFound.push(log.id);
+    playSfx('record');
+    if (this.logsFound.length === 2 && !this.player.shieldUnlocked) {
+      // The second memory fragment grants the Mana Shield.
+      this.player.shieldUnlocked = true;
+      this.player.shield = this.player.shieldMax;
+      this.abilityBanner = 'New ability: Mana Shield — absorbs damage and recharges';
+      this.abilityToast = 7;
+      playSfx('blinkUnlock');
+    }
+    if (this.logsFound.length === 3 && !this.player.paralyzeUnlocked) {
+      // The third memory fragment grants Paralysis shots.
+      this.player.paralyzeUnlocked = true;
+      this.abilityBanner = 'New ability: Paralysis — every 4th shot stuns enemies';
+      this.abilityToast = 7;
+      playSfx('blinkUnlock');
+    }
     this.openLog = log.id;
     this.state = 'log';
   }
@@ -119,6 +139,7 @@ export class Game {
       // letter starts the white fade into the credits.
       this.state = 'ending';
       this.endingT = 0;
+      playSfx('ending');
     } else {
       this.state = 'playing';
     }
@@ -148,14 +169,17 @@ export class Game {
 
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
     const shot = updatePlayer(this.player, input, this.blocks, dt);
-    if (shot) this.bullets.push(shot);
+    if (shot) { this.bullets.push(shot); playSfx('shoot'); }
+    if (this.abilityToast > 0) this.abilityToast -= dt;
 
     // 2. Bullets move; drop the ones that expire or leave the screen.
     for (const bullet of this.bullets) updateProjectile(bullet, dt, this.blocks);
     this.bullets = this.bullets.filter(isAlive);
 
     // 3. The boss fires its volley; the shots join the same bullet list.
-    if (this.boss) {
+    if (this.boss && this.boss.paralyzeT > 0) {
+      this.boss.paralyzeT -= dt; // paralyzed: no patterns this frame
+    } else if (this.boss) {
       const volley = updateRoomBoss(this.boss, this.player, this.blocks, dt);
       for (const shot of volley) this.bullets.push(shot);
     }
@@ -167,6 +191,8 @@ export class Game {
         if (enemy.hp > 0 && hits(bullet, enemy)) {
           enemy.hp -= bullet.damage;
           enemy.flash = 0.15;
+          playSfx(enemy.hp <= 0 ? 'enemyDie' : 'enemyHit');
+          if (bullet.paralyze && enemy.hp > 0) { enemy.paralyzeT = 1.5; playSfx('paralyze'); }
           bullet.life = 0;
           if (enemy.hp <= 0) this.score += SCORE_CHASER;
           break;
@@ -175,6 +201,8 @@ export class Game {
       if (bullet.life > 0 && this.boss && this.boss.hp > 0 && hits(bullet, this.boss)) {
         this.boss.hp -= bullet.damage;
         this.boss.flash = 0.15;
+        playSfx(this.boss.hp <= 0 ? 'bossDie' : 'bossHit');
+        if (bullet.paralyze && this.boss.hp > 0) { this.boss.paralyzeT = 0.7; playSfx('paralyze'); }
         bullet.life = 0;
         if (this.boss.hp <= 0) this.score += SCORE_BOSS;
       }
@@ -184,17 +212,18 @@ export class Game {
 
     // 5. Update enemies and collect their shots; contact can also hurt the player.
     for (const enemy of this.enemies) {
+      if (enemy.paralyzeT > 0) { enemy.paralyzeT -= dt; continue; } // paralyzed: frozen
       this.bullets.push(...updateRoomEnemy(enemy, this.player, this.blocks, dt));
     }
     if (this.player.invincible <= 0) {
       for (const enemy of this.enemies) {
-        if (enemyContact(enemy, this.player)) {
+        if (!(enemy.paralyzeT > 0) && enemyContact(enemy, this.player)) {
           this.hurtPlayer(enemy.profile?.damage ?? CONTACT_DAMAGE);
           break;
         }
       }
       if (this.player.invincible <= 0 && this.boss && this.boss.hp > 0 &&
-          hits(this.boss, this.player)) {
+          !(this.boss.paralyzeT > 0) && hits(this.boss, this.player)) {
         this.hurtPlayer(this.boss.profile?.damage ?? CONTACT_DAMAGE);
       }
     }
@@ -225,6 +254,7 @@ export class Game {
       if (Math.hypot(item.x - this.player.x, item.y - this.player.y) <= this.player.r + 10) {
         if (applyItem(this.player, item.id)) {
           item.taken = true;
+          playSfx('pickup');
           this.lastPickup = { id: item.id, at: this.seconds };
         }
       }
@@ -233,6 +263,7 @@ export class Game {
     // 8. Room cleared: no enemies left and the boss (if any) defeated.
     if (this.enemies.length === 0 && (!this.boss || this.boss.hp <= 0)) {
       this.cleared = true;
+      playSfx('roomClear');
     }
 
     // The last room has no instant victory: defeating the winter boss
@@ -261,7 +292,17 @@ export class Game {
   }
 
   hurtPlayer(damage) {
-    this.player.hp -= damage;
+    // Mana Shield (2nd record) absorbs damage before HP.
+    let rest = damage;
+    if (this.player.shieldUnlocked && this.player.shield > 0) {
+      const absorbed = Math.min(this.player.shield, rest);
+      this.player.shield -= absorbed;
+      rest -= absorbed;
+      playSfx('shieldHit');
+    }
+    if (rest > 0) playSfx('playerHurt');
+    this.player.shieldDelay = 4;
+    this.player.hp -= rest;
     this.player.invincible = HIT_INVINCIBLE;
   }
 }
