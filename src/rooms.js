@@ -797,6 +797,161 @@ export function drawItemLabels(ctx, items, seconds) {
   }
 }
 
+
+// 색 보간: 두 hex 색 사이를 k(0..1)로 섞는다. 포털 그라데이션용.
+function lerpColor(c1, c2, k) {
+  const a = [parseInt(c1.slice(1, 3), 16), parseInt(c1.slice(3, 5), 16), parseInt(c1.slice(5, 7), 16)];
+  const b = [parseInt(c2.slice(1, 3), 16), parseInt(c2.slice(3, 5), 16), parseInt(c2.slice(5, 7), 16)];
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
+}
+
+// 스승의 기록 조각: 금빛 반짝이는 별. 끝이 깜빡이고 작은 반짝임이 떠다닌다.
+const RECORD_STAR = [
+  '....O....',
+  '...OGO...',
+  '...OGO...',
+  'OOOGGGOOO',
+  'OGGWWWGGO',
+  'OOOGGGOOO',
+  '...OGO...',
+  '...OGO...',
+  '....O....',
+];
+const RECORD_STAR_PALETTE = { O: '#2b2f36', G: '#ffd94d', W: '#fffbe8' };
+
+function drawRecordStar(ctx, x, y, seconds) {
+  const cell = 3;
+  const bob = Math.round(Math.sin(seconds * 2) * 2);
+  const twinkle = Math.sin(seconds * 4) > 0;
+  // 바닥 그림자
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+  ctx.fillRect(x - 11, y + 15, 22, 4);
+  // 금빛 번짐
+  const pulse = 0.5 + 0.5 * Math.sin(seconds * 2.2);
+  for (let i = 3; i >= 1; i--) {
+    const size = 27 + i * 7 + Math.round(pulse * 5);
+    ctx.fillStyle = `rgba(255, 217, 77, ${0.05 + (3 - i) * 0.045 + pulse * 0.04})`;
+    ctx.fillRect(x - size / 2, y + bob - size / 2, size, size);
+  }
+  // 별 본체: 반짝일 때 끝 픽셀이 꺼진다
+  const ox = x - (9 * cell) / 2;
+  const oy = y + bob - (9 * cell) / 2;
+  for (let r = 0; r < RECORD_STAR.length; r++) {
+    for (let c = 0; c < RECORD_STAR[r].length; c++) {
+      const color = RECORD_STAR_PALETTE[RECORD_STAR[r][c]];
+      if (!color) continue;
+      const isTip = (r === 0 && c === 4) || (r === 8 && c === 4) || (r === 4 && c === 0) || (r === 4 && c === 8);
+      if (!twinkle && isTip) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
+    }
+  }
+  // 작은 반짝임
+  const spots = [[-20, -16, 0], [18, -12, 2.1], [14, 18, 4.2], [-16, 14, 1.2]];
+  for (const [dx, dy, phase] of spots) {
+    const alpha = Math.max(0, Math.sin(seconds * 3 + phase));
+    if (alpha < 0.25) continue;
+    ctx.fillStyle = `rgba(255, 246, 200, ${alpha})`;
+    ctx.fillRect(x + dx - 1, y + bob + dy - 3, 2, 6);
+    ctx.fillRect(x + dx - 3, y + bob + dy - 1, 6, 2);
+  }
+}
+
+// 차원문 포털: 파란 에너지 실이 구슬을 감싸는 소용돌이. 방을 비우면 밝게 돈다.
+function portalRandom(i, k) {
+  const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+function drawPortal(ctx, exit, open, seconds) {
+  const cx = exit.x + exit.w / 2;
+  const cy = exit.y + exit.h / 2;
+  const R = 33;
+  const cell = 2;
+  const deep = open ? '#1450c8' : '#24406e';
+  const mid = open ? '#2f9df0' : '#3a5c8c';
+  const cyan = open ? '#57c8f7' : '#5d84ad';
+  const core = open ? '#ffffff' : '#d5e2f0';
+  const rim = open ? '#0f3fa8' : '#1d3560';
+  const speed = open ? 1 : 0.3;
+  const auraR = R + 14;
+  const n = Math.ceil(auraR / cell);
+  const glowPulse = 0.5 + 0.5 * Math.sin(seconds * 2.6);
+  // 구슬 바탕 그라데이션 + 바깥 빛 번짐 (테두리 없이 번짐만)
+  for (let gy = -n; gy <= n; gy++) {
+    for (let gx = -n; gx <= n; gx++) {
+      const dx = gx * cell;
+      const dy = gy * cell;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > auraR) continue;
+      const x = cx + dx - cell / 2;
+      const y = cy + dy - cell / 2;
+      if (dist > R) {
+        if (!open) continue;
+        const alpha = 0.15 * (1 - (dist - R) / (auraR - R)) * (0.6 + 0.4 * glowPulse);
+        ctx.fillStyle = `rgba(70, 150, 255, ${alpha})`;
+        ctx.fillRect(x, y, cell, cell);
+        continue;
+      }
+      const nd = dist / R;
+      let color;
+      if (nd < 0.3) color = lerpColor(core, cyan, (nd / 0.3) * 0.55);
+      else if (nd < 0.72) color = lerpColor(cyan, mid, (nd - 0.3) / 0.42);
+      else color = lerpColor(mid, deep, (nd - 0.72) / 0.28);
+      if (nd > 0.93) color = lerpColor(color, rim, ((nd - 0.93) / 0.07) * 0.8);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, cell, cell);
+    }
+  }
+  // 에너지 실: 타원 궤도를 도는 가는 가닥들이 구슬을 감싼다
+  const strands = open ? 72 : 46;
+  for (let i = 0; i < strands; i++) {
+    const rx = R * (0.55 + 0.45 * portalRandom(i, 1));
+    const ry = R * (0.3 + 0.7 * portalRandom(i, 2));
+    const dir = portalRandom(i, 4) > 0.35 ? 1 : -1;
+    const rot = portalRandom(i, 3) * Math.PI + seconds * (0.3 + 0.5 * portalRandom(i, 5)) * dir * speed + seconds * 0.7 * speed;
+    const u0 = portalRandom(i, 6) * Math.PI * 2 + seconds * 1.1 * dir * speed;
+    const span = 1.6 + 2.6 * portalRandom(i, 7);
+    const baseAlpha = (open ? 0.35 : 0.22) + 0.5 * portalRandom(i, 8);
+    const steps = Math.max(8, Math.floor((span * Math.max(rx, ry)) / 1.6));
+    const cosR = Math.cos(rot);
+    const sinR = Math.sin(rot);
+    for (let s = 0; s <= steps; s++) {
+      const u = u0 + span * (s / steps);
+      const ex = Math.cos(u) * rx;
+      const ey = Math.sin(u) * ry;
+      const px = cx + ex * cosR - ey * sinR;
+      const py = cy + ex * sinR + ey * cosR;
+      const ddx = px - cx;
+      const ddy = py - cy;
+      const d = Math.sqrt(ddx * ddx + ddy * ddy);
+      if (d > R * 0.99) continue;
+      const fade = Math.sin((Math.PI * s) / steps);
+      const shimmer = 0.75 + 0.25 * Math.sin(seconds * 3 * speed + i * 1.7 + s * 0.35);
+      const alpha = baseAlpha * fade * shimmer;
+      if (alpha < 0.06) continue;
+      const nd = d / R;
+      const rgb = nd < 0.35 ? '255, 255, 255' : nd < 0.75 ? '200, 240, 255' : '150, 215, 255';
+      ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+    }
+  }
+  // 중심 빛
+  const coreR = R * (0.2 + 0.03 * Math.sin(seconds * 3.4 * speed));
+  const cn = Math.ceil(coreR / cell);
+  for (let gy = -cn; gy <= cn; gy++) {
+    for (let gx = -cn; gx <= cn; gx++) {
+      const dx = gx * cell;
+      const dy = gy * cell;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > coreR) continue;
+      const alpha = (open ? 0.85 : 0.5) * (1 - d / coreR);
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.fillRect(cx + dx - cell / 2, cy + dy - cell / 2, cell, cell);
+    }
+  }
+}
+
 export function drawRoom(ctx, game = {}, seconds = 0) {
   const roomIndex = game.roomIndex ?? 0;
   const layout = roomLayout(roomIndex);
@@ -816,19 +971,14 @@ export function drawRoom(ctx, game = {}, seconds = 0) {
     renderStatic(ctx, layout, roomSeed(roomIndex));
   }
 
-  // 출구: 방을 비우면 빛난다.
+  // 출구: 차원문 포털. 방을 비우면 밝게 돈다.
   if (layout.exit) {
-    const open = game.cleared === true;
-    const pulse = 0.6 + 0.4 * Math.sin(seconds * 3);
-    ctx.fillStyle = open ? `rgba(255, 230, 150, ${pulse})` : '#8a7a4a';
-    ctx.fillRect(layout.exit.x, layout.exit.y, layout.exit.w, layout.exit.h);
+    drawPortal(ctx, layout.exit, game.cleared === true, seconds);
   }
 
-  // 스승의 기록 조각: 아직 읽지 않았을 때만 보인다.
+  // 스승의 기록 조각: 금빛 반짝이는 별. 아직 읽지 않았을 때만 보인다.
   if (layout.log && !(game.logsFound || []).includes(layout.log.id)) {
-    const pulse = 0.6 + 0.4 * Math.sin(seconds * 2);
-    ctx.fillStyle = `rgba(255, 245, 200, ${pulse})`;
-    ctx.fillRect(layout.log.x - 8, layout.log.y - 11, 16, 22);
+    drawRecordStar(ctx, layout.log.x, layout.log.y, seconds);
   }
 
   // 아이템: 아직 바닥에 있는 것만 그린다. 먹은 자리는 표시도 남기지 않는다.
