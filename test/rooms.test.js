@@ -167,16 +167,19 @@ test('drawRoom: 먹은 아이템은 안 그리고, 안 먹은 아이템만 그�
   assert.ok(!near('#ffd94d', 480, 430), 'taken power-cell body still drawn');
 });
 
-test('픽셀 방: 개울·둥근 연못·얼음 연못·벚꽃나무 블록이 있다 (pond 종류는 없음)', () => {
+test('픽셀 방: 개울·둥근 연못·얼음 연못·쓰러진 벚꽃나무 블록이 있다 (pond 종류는 없음)', () => {
   const kinds = (i) => roomBlocks(i).map((b) => b.kind);
   const stream = roomBlocks(0).find((b) => b.kind === 'stream');
   assert.ok(stream, 'room 0: no stream');
   assert.deepEqual([stream.x, stream.y, stream.w, stream.h], [380, 240, 200, 64]);
   assert.ok(kinds(2).includes('pool'), 'room 2: no round pond');
   assert.ok(kinds(6).includes('frozen'), 'room 6: no frozen pond');
-  const tree = roomBlocks(1).find((b) => b.kind === 'tree');
-  assert.ok(tree, 'room 1: no cherry tree');
-  assert.deepEqual([tree.x, tree.y, tree.w, tree.h], [410, 205, 140, 130]);
+  const fallen = roomBlocks(1).find((b) => b.kind === 'fallen');
+  assert.ok(fallen, 'room 1: no fallen cherry tree trunk');
+  assert.deepEqual([fallen.x, fallen.y, fallen.w, fallen.h], [463, 150, 34, 180]);
+  const stump = roomBlocks(1).find((b) => b.kind === 'stump');
+  assert.ok(stump, 'room 1: no cherry tree stump');
+  assert.deepEqual([stump.x, stump.y, stump.w, stump.h], [448, 330, 64, 54]);
   for (let i = 0; i < ROOM_LAYOUTS.length; i++) {
     assert.ok(!kinds(i).includes('pond'), `room ${i}: pond kind remains`);
   }
@@ -199,7 +202,7 @@ test('drawRoom: 봄 바닥은 밝은 연두색이고, 개울 물과 벚꽃나무
   assert.ok(room0.some(([c, x, y]) => c === '#5fa8bd' && x >= 380 && x < 580 && y >= 240 && y < 304),
     'stream water not drawn');
   const room1 = recordDraw(1, 0);
-  // 벚꽃나무 줄기 색이 나무 블록 안에 그려진다.
+  // 쓰러진 벚꽃나무 줄기 색이 줄기 블록 안에 그려진다.
   assert.ok(room1.some(([c, x, y]) => c === '#6b4a2a' && x >= 410 && x < 550 && y >= 205 && y < 335),
     'cherry tree trunk not drawn');
 });
