@@ -311,6 +311,7 @@ test('a repair kit at full HP stays on the floor and records no pickup', () => {
 // Teacher's records (#8). The first room has record 1; ROOM_LAYOUTS says where.
 function standOnFirstRecord(game) {
   const log = ROOM_LAYOUTS[0].log;
+  game.cleared = true; // records wake only after the room is cleared (#56/#57)
   game.player.x = log.x;
   game.player.y = log.y;
   return log;
