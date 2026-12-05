@@ -74,6 +74,7 @@ export class Game {
   // The unread record within READ_DISTANCE of Sua, or null (#8).
   readableLog() {
     if (this.state !== 'playing') return null;
+    if (!this.cleared) return null; // records wake only after the room is cleared (#56/#57)
     const log = ROOM_LAYOUTS[this.roomIndex].log;
     if (!log || this.logsFound.includes(log.id)) return null;
     const distance = Math.hypot(log.x - this.player.x, log.y - this.player.y);
