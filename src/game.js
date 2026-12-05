@@ -47,6 +47,7 @@ export class Game {
     this.bossDeath = null; // boss death animation state {x, y, r, season, t}, or null
     this.exitHint = false; // true while touching the exit with an unread record
     this.endingT = null; // seconds into the ending sequence (#56), or null
+    this.blinkToast = 0; // seconds left on the Blink unlock banner
     this.loadRoom(0);
   }
 
@@ -72,6 +73,7 @@ export class Game {
     this.bossDeath = null;
     this.exitHint = false;
     this.endingT = null;
+    this.blinkToast = 0;
   }
 
   start() {
@@ -105,6 +107,11 @@ export class Game {
     const log = this.readableLog();
     if (!log) return;
     this.logsFound.push(log.id);
+    if (this.logsFound.length === 1 && !this.player.blinkUnlocked) {
+      // The first memory fragment teaches Blink (#61).
+      this.player.blinkUnlocked = true;
+      this.blinkToast = 7;
+    }
     this.openLog = log.id;
     this.state = 'log';
   }
@@ -145,6 +152,7 @@ export class Game {
     // Nothing moves on the title screen or while a record is open ('log').
     if (this.state !== 'playing') return;
     this.seconds += dt;
+    if (this.blinkToast > 0) this.blinkToast = Math.max(0, this.blinkToast - dt);
 
     // 0. Boss death animation clock; the effect clears itself when done.
     if (this.bossDeath) {

@@ -83,6 +83,99 @@ test('a shot from the left wall toward the room still fires', () => {
   assert.equal(game.bullets.length, 1);
 });
 
+test('blink is locked until the first record is read, which teaches it', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.update(0, makeInput());
+  const x0 = game.player.x;
+  game.update(0.016, makeInput({ keys: new Set(['KeyD', 'ShiftLeft']) }));
+  assert.ok(game.player.x - x0 < 20); // walked, no blink yet
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.player.blinkUnlocked, true);
+  assert.ok(game.blinkToast > 0);
+  game.closeLog();
+  game.blocks = [];
+  game.player.x = 200;
+  game.player.y = 270;
+  game.update(0.016, makeInput()); // release Shift so the next press edges
+  game.update(0.016, makeInput({ keys: new Set(['KeyD', 'ShiftLeft']) }));
+  assert.ok(game.player.x - 200 > 100); // blinked
+});
+
+test('Shift blink moves Sua about 130px in the movement direction', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.player.blinkUnlocked = true;
+  game.enemies = [];
+  game.blocks = []; // clear lane: this test is about the dash, not obstacles
+  game.player.x = 300;
+  game.player.y = 270;
+  game.update(0.016, makeInput({ keys: new Set(['KeyD', 'ShiftLeft']) }));
+  assert.ok(Math.abs(game.player.x - 430) < 12);
+  assert.ok(game.player.blinkCooldown > 2.9);
+});
+
+test('blink stops at the end wall instead of crossing it', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.player.blinkUnlocked = true;
+  game.enemies = [];
+  game.blocks = []; // clear lane: this test is about the dash, not obstacles
+  game.player.x = 850;
+  game.player.y = 270;
+  game.update(0.016, makeInput({ keys: new Set(['KeyD', 'ShiftLeft']) }));
+  assert.ok(game.player.x <= 920 - 12 + 1);
+  assert.ok(game.player.x > 850);
+});
+
+test('blink does nothing during cooldown and works again after 3s', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.player.blinkUnlocked = true;
+  game.enemies = [];
+  game.blocks = []; // clear lane: this test is about the dash, not obstacles
+  game.player.x = 300;
+  game.player.y = 270;
+  game.update(0.016, makeInput({ keys: new Set(['KeyD', 'ShiftLeft']) }));
+  const afterFirst = game.player.x;
+  game.update(0.016, makeInput({ keys: new Set(['KeyD']) }));
+  game.update(0.016, makeInput({ keys: new Set(['KeyD', 'ShiftLeft']) }));
+  assert.ok(game.player.x - afterFirst < 20); // walked, did not blink
+  game.player.blinkCooldown = 0;
+  game.update(0.016, makeInput({ keys: new Set(['KeyD']) }));
+  const beforeSecond = game.player.x;
+  game.update(0.016, makeInput({ keys: new Set(['KeyD', 'ShiftLeft']) }));
+  assert.ok(game.player.x - beforeSecond > 100);
+});
+
+test('blink grants brief invincibility', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.player.blinkUnlocked = true;
+  game.enemies = [];
+  game.blocks = []; // clear lane: this test is about the dash, not obstacles
+  game.player.x = 300;
+  game.player.y = 270;
+  game.update(0.016, makeInput({ keys: new Set(['KeyD', 'ShiftLeft']) }));
+  assert.ok(game.player.invincible > 0.1);
+});
+
+test('blink falls back to the aim direction when standing still', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.player.blinkUnlocked = true;
+  game.enemies = [];
+  game.blocks = []; // clear lane: this test is about the dash, not obstacles
+  game.player.x = 480;
+  game.player.y = 270;
+  game.update(0.016, makeInput({ keys: new Set(['ShiftLeft']), aim: { x: 480, y: 100 } }));
+  assert.ok(game.player.y < 270 - 100);
+});
+
 test('a bullet whose life runs out is removed', () => {
   const game = new Game();
   game.start();

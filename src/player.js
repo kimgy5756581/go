@@ -11,6 +11,12 @@ const ATTACK_FEET_START = 38;
 const ATTACK_POSE_SECONDS = 0.12;
 const HIT_POSE_SECONDS = 0.18;
 
+// Shift blink (#61): a short reposition dash with brief invincibility.
+export const BLINK_DISTANCE = 130;
+export const BLINK_COOLDOWN_SECONDS = 3;
+export const BLINK_INVINCIBLE_SECONDS = 0.15;
+const BLINK_TRAIL_SECONDS = 0.3;
+
 // Columns in sua.png: down, up, left, right.
 const DIRECTION = { down: 0, up: 1, left: 2, right: 3 };
 // Wand tips in the four 48x48 attack frames.
@@ -30,6 +36,7 @@ export function createPlayer() {
   return { x: 110, y: 270, r: 12, hp: maxHp, maxHp, speed: 185,
     damage: 20, fireInterval: 0.3, cooldown: 0, invincible: 0, facing: DIRECTION.down, walkTime: 0,
     attackTime: 0, attackFacing: DIRECTION.down, hitTime: 0, hitFacing: DIRECTION.down,
+    blinkCooldown: 0, blinkTrail: [], prevShift: false, blinkUnlocked: false,
     lastObservedHp: maxHp };
 }
 
@@ -69,6 +76,41 @@ export function updatePlayer(player, input, blocks, dt) {
   } else {
     player.walkTime = 0;
   }
+
+  // Blink (#61): Shift dashes in the movement direction (aim direction
+  // when standing still), stepped with blocked() so it stops at walls.
+  player.blinkCooldown = Math.max(0, (player.blinkCooldown ?? 0) - dt);
+  player.blinkTrail = (player.blinkTrail ?? [])
+    .map((g) => ({ ...g, age: g.age + dt }))
+    .filter((g) => g.age < BLINK_TRAIL_SECONDS);
+  const shiftHeld = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
+  if (player.blinkUnlocked && shiftHeld && !player.prevShift && player.blinkCooldown <= 0) {
+    let bx = dx, by = dy;
+    if (len === 0) {
+      const ax = input.aim.x - player.x, ay = input.aim.y - player.y;
+      const alen = Math.hypot(ax, ay) || 1;
+      bx = ax / alen; by = ay / alen;
+    }
+    const startX = player.x, startY = player.y;
+    const step = player.r / 2;
+    let travelled = 0;
+    while (travelled < BLINK_DISTANCE) {
+      const nx = player.x + bx * step, ny = player.y + by * step;
+      if (blocked(nx, ny, player.r, blocks || [])) break;
+      player.x = nx; player.y = ny;
+      travelled += step;
+    }
+    if (travelled > 0) {
+      player.blinkTrail = [
+        { x: startX, y: startY, age: 0 },
+        { x: (startX + player.x) / 2, y: (startY + player.y) / 2, age: 0 },
+        { x: player.x, y: player.y, age: 0 },
+      ];
+      player.invincible = Math.max(player.invincible, BLINK_INVINCIBLE_SECONDS);
+      player.blinkCooldown = BLINK_COOLDOWN_SECONDS;
+    }
+  }
+  player.prevShift = shiftHeld;
 
   player.x += dx * player.speed * dt;
   player.y += dy * player.speed * dt;
@@ -117,6 +159,27 @@ export function updatePlayer(player, input, blocks, dt) {
 }
 
 export function drawPlayer(ctx, player, seconds = 0) {
+  // Blink ghost trail (#61): fading afterimages along the dash path.
+  for (const g of player.blinkTrail ?? []) {
+    ctx.save();
+    ctx.globalAlpha = 0.35 * (1 - g.age / BLINK_TRAIL_SECONDS);
+    ctx.fillStyle = '#bfe9ff';
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, player.r + 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Blink cooldown bar above Sua; full and bright when ready.
+  if ((player.blinkCooldown ?? 0) > 0 || (player.blinkTrail ?? []).length > 0) {
+    const w = 30;
+    const frac = 1 - (player.blinkCooldown ?? 0) / BLINK_COOLDOWN_SECONDS;
+    ctx.save();
+    ctx.fillStyle = 'rgba(24, 39, 51, 0.6)';
+    ctx.fillRect(player.x - w / 2, player.y - player.r - 16, w, 4);
+    ctx.fillStyle = frac >= 1 ? '#bfe9ff' : '#5aa7c7';
+    ctx.fillRect(player.x - w / 2, player.y - player.r - 16, w * frac, 4);
+    ctx.restore();
+  }
   const combatReady = combatSprite?.complete && combatSprite.naturalWidth > 0;
   const showingHit = combatReady && player.hitTime > 0;
   if (!showingHit && player.invincible > 0 && Math.floor(seconds * 10) % 2 === 0) {

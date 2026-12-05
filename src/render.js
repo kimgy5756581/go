@@ -68,6 +68,18 @@ export function drawGame(ctx, game) {
   }
 
   // 5.6. Exit hint: the record must be read before leaving (#8).
+  // Blink unlock banner (#61): teaches the new ability for a few seconds.
+  if (game.blinkToast > 0) {
+    ctx.font = 'bold 17px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#182733';
+    ctx.fillStyle = '#bfe9ff';
+    const banner = 'New ability: Blink — press Shift to dash through danger (3s cooldown)';
+    ctx.strokeText(banner, WIDTH / 2, 110);
+    ctx.fillText(banner, WIDTH / 2, 110);
+    ctx.textAlign = 'left';
+  }
+
   if (game.exitHint) {
     const text = "Read the teacher's record first — press E by the glowing star";
     ctx.font = 'bold 14px sans-serif';
