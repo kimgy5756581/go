@@ -5,6 +5,7 @@ import { drawRoom, drawItemLabels, itemLabelColor } from './rooms.js';
 import { ITEMS } from './items.js';
 import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
 import { drawPlayer } from './player.js';
+import { CREDITS } from './story.js';
 
 // Bullet looks (#42). Only the drawing gets bigger: the hitbox is bullet.r,
 // set in projectile.js (Member 1), and stays the same.
@@ -89,38 +90,33 @@ export function drawGame(ctx, game) {
   }
 
   // 7. Ending (#56): fade to white, then the credits.
-  if (game.endingT !== null) {
-    const fade = Math.min(1, game.endingT / ENDING_FADE_SECONDS);
-    ctx.fillStyle = `rgba(255, 255, 255, ${fade})`;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    const creditsAlpha = Math.min(1, Math.max(0, (game.endingT - ENDING_FADE_SECONDS) / 1.5));
-    if (creditsAlpha > 0) {
-      ctx.save();
-      ctx.globalAlpha = creditsAlpha;
-      ctx.fillStyle = '#203038';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 30px sans-serif';
-      ctx.fillText('Seasons Out of Order', WIDTH / 2, 150);
-      ctx.font = '16px sans-serif';
-      ctx.fillText('The seasons return.', WIDTH / 2, 185);
-      const lines = [
-        'Member 1 — dwkwak0308-jpg · Player & combat',
-        'Member 2 — harry9716 · Enemies & boss',
-        'Member 3 — kimgy5756581 · Rooms, items & music',
-        'Member 4 — calvin2001 · Progression, UI & story',
-        '',
-        'Music generated with Gemini',
-        'Thank you for playing',
-      ];
-      lines.forEach((line, i) => ctx.fillText(line, WIDTH / 2, 240 + i * 26));
-      if (game.state === 'victory') {
-        ctx.font = 'bold 16px sans-serif';
-        ctx.fillText('Press R to play again', WIDTH / 2, 240 + lines.length * 26 + 16);
-      }
-      ctx.restore();
-      ctx.textAlign = 'left';
-    }
+  if (game.endingT !== null) drawEnding(ctx, game);
+}
+
+const CREDITS_FADE_SECONDS = 1.5; // credits fade in after the white fade
+
+// The white fade and the credits. The words come from story.js (#56);
+// this function only places them.
+export function drawEnding(ctx, game) {
+  const fade = Math.min(1, game.endingT / ENDING_FADE_SECONDS);
+  ctx.fillStyle = `rgba(255, 255, 255, ${fade})`;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  const creditsAlpha = Math.min(1, Math.max(0, (game.endingT - ENDING_FADE_SECONDS) / CREDITS_FADE_SECONDS));
+  if (creditsAlpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = creditsAlpha;
+  ctx.fillStyle = '#203038';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText(CREDITS.title, WIDTH / 2, 150);
+  ctx.font = '16px sans-serif';
+  ctx.fillText(CREDITS.subtitle, WIDTH / 2, 185);
+  CREDITS.lines.forEach((line, i) => ctx.fillText(line, WIDTH / 2, 240 + i * 26));
+  if (game.state === 'victory') {
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(CREDITS.restart, WIDTH / 2, 240 + CREDITS.lines.length * 26 + 16);
   }
+  ctx.restore();
 }
 
 // One bullet: a soft glow, a tail behind it, a bright core with a darker edge.
