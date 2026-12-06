@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROOM_LAYOUTS, PLAY_AREA, roomLayout, roomBlocks, spawnPosition, drawRoom } from '../src/rooms.js';
+import { ROOM_LAYOUTS, PLAY_AREA, roomLayout, roomBlocks, spawnPosition, drawRoom, drawItemLabels, itemLabelColor } from '../src/rooms.js';
 
 // 고정 시드 난수. 같은 시드면 같은 수열이 나온다.
 function mulberry32(seed) {
@@ -149,22 +149,22 @@ test('drawRoom: 모든 방을 가짜 캔버스로 그려도 에러가 안 나고
 
 test('drawRoom: 먹은 아이템은 안 그리고, 안 먹은 아이템만 그린다', () => {
   const rects = [];
-  const ctx = { fillStyle: '', fillRect(x, y, w, h) { rects.push([x, y, w, h]); } };
+  const ctx = { fillStyle: '', fillRect(x, y, w, h) { rects.push([this.fillStyle, x, y, w, h]); } };
   const items = [
     { id: 'repair-kit', x: 480, y: 110, taken: false },
     { id: 'power-cell', x: 480, y: 430, taken: true },
     { id: 'rapid-core', x: 480, y: 160, taken: false },
   ];
   drawRoom(ctx, { roomIndex: 0, cleared: false, logsFound: [], items }, 0);
-  // 안 먹은 수리 키트(480, 110)는 12x12로 그려진다.
-  assert.ok(rects.some(([x, y, w, h]) => x === 474 && y === 104 && w === 12 && h === 12),
-    'untaken item not drawn');
-  // 안 먹은 신속 코어(480, 160)도 그려진다.
-  assert.ok(rects.some(([x, y, w, h]) => x === 474 && y === 154 && w === 12 && h === 12),
-    'untaken rapid-core not drawn');
-  // 먹은 파워 셀(480, 430) 자리에는 아무것도 그려지지 않는다.
-  assert.ok(!rects.some(([x, y]) => x === 474 && y === 424),
-    'taken item still drawn');
+  // 아이템 자리 근처에 해당 스프라이트 색이 그려졌는지 본다(떠다니는 오프셋 허용).
+  const near = (color, x, y) => rects.some(([s, rx, ry]) => s === color && Math.abs(rx - x) < 24 && Math.abs(ry - y) < 24);
+  // 안 먹은 수리 키트: 십자(빨강)가 그려진다.
+  assert.ok(near('#e8453c', 480, 110), 'untaken repair-kit not drawn');
+  // 안 먹은 신속 코어: 코어 음영(진한 청록)이 그려진다.
+  assert.ok(near('#2b9fd8', 480, 160), 'untaken rapid-core not drawn');
+  // 먹은 파워 셀 자리에는 번개(진한 갈색)도 전지 노랑도 없다.
+  assert.ok(!near('#4a3603', 480, 430), 'taken power-cell still drawn');
+  assert.ok(!near('#ffd94d', 480, 430), 'taken power-cell body still drawn');
 });
 
 test('픽셀 방: 개울·둥근 연못·얼음 연못·벚꽃나무 블록이 있다 (pond 종류는 없음)', () => {
@@ -202,4 +202,23 @@ test('drawRoom: 봄 바닥은 밝은 연두색이고, 개울 물과 벚꽃나무
   // 벚꽃나무 줄기 색이 나무 블록 안에 그려진다.
   assert.ok(room1.some(([c, x, y]) => c === '#6b4a2a' && x >= 410 && x < 550 && y >= 205 && y < 335),
     'cherry tree trunk not drawn');
+});
+
+test('drawItemLabels: 안 먹은 아이템만 효과 라벨을 그리고, 색은 스프라이트 glow와 같다', () => {
+  const texts = [];
+  const ctx = {
+    fillStyle: '', font: '', textAlign: '', lineWidth: 0, strokeStyle: '',
+    fillText(text, x, y) { texts.push([this.fillStyle, text, x, y]); },
+    strokeText() {},
+  };
+  const items = [
+    { id: 'repair-kit', x: 480, y: 110, taken: false },
+    { id: 'power-cell', x: 480, y: 430, taken: true },
+    { id: 'rapid-core', x: 480, y: 160, taken: false },
+  ];
+  drawItemLabels(ctx, items, 0);
+  assert.ok(texts.some(([s, t]) => t === '+40 HP' && s === 'rgb(125, 220, 138)'), 'repair-kit label missing');
+  assert.ok(texts.some(([s, t]) => t === 'Fire x0.8' && s === 'rgb(111, 214, 255)'), 'rapid-core label missing');
+  assert.ok(!texts.some(([, t]) => t === '+8 damage'), 'taken item label still drawn');
+  assert.equal(itemLabelColor('nope'), '#ffffff');
 });

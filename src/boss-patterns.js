@@ -3,6 +3,8 @@ import { makeProjectile } from './projectile.js';
 
 const TAU = Math.PI * 2;
 const EDGE_INSET = 10;
+const MIN_CHARGE_DISTANCE = 80;
+const CHARGE_CUE_COLOR = '#ff6666';
 
 function shot(x, y, angle, speed, damage) {
   return { x, y, angle, speed, damage };
@@ -121,6 +123,21 @@ function fireWave(boss) {
   return projectiles;
 }
 
+function prepareAttack(boss, pattern, player, blocks) {
+  if (!pattern.charge) {
+    return { ...pattern, waves: pattern.waves(boss, player, boss.angle), nextWave: 0 };
+  }
+
+  const remainingDistance = chargeDistance(boss, boss.angle, blocks, pattern.charge.distance);
+  if (remainingDistance >= MIN_CHARGE_DISTANCE) return { ...pattern, remainingDistance };
+
+  // Start inside the boss's footprint so shots can fan out even against a wall.
+  const count = 8;
+  const burst = Array.from({ length: count }, (_, index) =>
+    shot(boss.x, boss.y, boss.angle + index * TAU / count, 210, 18));
+  return { name: 'Antler Burst', recovery: pattern.recovery, burstCue: true, waves: [burst], nextWave: 0 };
+}
+
 export function updateSeasonBoss(boss, player, blocks, dt) {
   if (boss.hp <= 0) return [];
   boss.flash = Math.max(0, boss.flash - dt);
@@ -148,9 +165,7 @@ export function updateSeasonBoss(boss, player, blocks, dt) {
   const pattern = patterns[boss.attackIndex];
   boss.attackIndex = (boss.attackIndex + 1) % patterns.length;
   boss.angle = Math.atan2(player.y - boss.y, player.x - boss.x);
-  boss.attack = pattern.charge
-    ? { ...pattern, remainingDistance: chargeDistance(boss, boss.angle, blocks, pattern.charge.distance) }
-    : { ...pattern, waves: pattern.waves(boss, player, boss.angle), nextWave: 0 };
+  boss.attack = prepareAttack(boss, pattern, player, blocks);
   boss.phase = 'warning';
   boss.cooldown = pattern.warning;
   return [];
@@ -158,7 +173,7 @@ export function updateSeasonBoss(boss, player, blocks, dt) {
 
 export function drawChargeCue(ctx, entity, distance, width = 3) {
   ctx.save();
-  ctx.strokeStyle = '#ff6666';
+  ctx.strokeStyle = CHARGE_CUE_COLOR;
   ctx.lineWidth = width;
   ctx.setLineDash([]);
   ctx.beginPath();
@@ -172,6 +187,17 @@ export function drawBossAttackCue(ctx, boss) {
   if (boss.hp <= 0 || (boss.phase !== 'warning' && boss.phase !== 'volley')) return;
   const attack = boss.attack;
   if (attack.charge) return drawChargeCue(ctx, boss, attack.remainingDistance, 5);
+  if (attack.burstCue) {
+    ctx.save();
+    ctx.strokeStyle = CHARGE_CUE_COLOR;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(boss.x, boss.y, boss.r + 14, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
 
   const lanes = attack.waves[attack.nextWave].filter(shot => shot.laneEndX !== undefined);
   if (lanes.length === 0) return;

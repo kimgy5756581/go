@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { blocked } from '../src/logic.js';
 import { makeProjectile } from '../src/projectile.js';
+import { ROOM_LAYOUTS } from '../src/rooms.js';
 
 // Same shape main.js fills (#5). The aim points straight right of the start position.
 function makeInput(overrides = {}) {
@@ -156,6 +157,27 @@ test('the spring and winter boss rooms spawn distinct bosses', () => {
   assert.equal(game.enemies.length, 0);
 });
 
+test('player shots hit the visible body of each boss beyond its contact radius', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  for (const room of [1, 3, 5, 7]) {
+    game.loadRoom(room);
+    const { x, y, hp, r } = game.boss;
+    const bodyShot = makeProjectile(x + 70, y, 0, 0, false, 20);
+    const miss = makeProjectile(x + 130, y, 0, 0, false, 20);
+    assert.ok(bodyShot.x - x > r + bodyShot.r);
+    game.bullets.push(bodyShot, miss);
+    game.player.x = x + 70;
+    game.player.y = y;
+
+    game.update(0, makeInput());
+
+    assert.equal(game.boss.hp, hp - bodyShot.damage);
+    assert.deepEqual(game.bullets, [miss]);
+    assert.equal(game.player.hp, game.player.maxHp);
+  }
+});
+
 test('defeating a chaser scores 100', () => {
   const game = new Game(seededRandom());
   game.start();
@@ -300,4 +322,105 @@ test('game over on 0 HP, and R restarts', () => {
   assert.equal(game.state, 'playing');
   assert.equal(game.player.hp, 100);
   assert.equal(game.roomIndex, 0);
+});
+
+test('picking up an item records lastPickup for the toast', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  // Room 0: power-cell at (480, 430). Stand on it.
+  game.player.x = 480;
+  game.player.y = 430;
+  game.update(0.016, makeInput());
+
+  const cell = game.items.find((it) => it.id === 'power-cell');
+  assert.equal(cell.taken, true);
+  assert.equal(game.player.damage, 28);
+  assert.equal(game.lastPickup.id, 'power-cell');
+  assert.ok(game.lastPickup.at <= game.seconds);
+});
+
+test('a repair kit at full HP stays on the floor and records no pickup', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  // Room 0: repair-kit at (480, 110); HP starts full, so it cannot apply.
+  game.player.x = 480;
+  game.player.y = 110;
+  game.update(0.016, makeInput());
+
+  const kit = game.items.find((it) => it.id === 'repair-kit');
+  assert.equal(kit.taken, false);
+  assert.equal(game.lastPickup, null);
+});
+
+// Teacher's records (#8). The first room has record 1; ROOM_LAYOUTS says where.
+function standOnFirstRecord(game) {
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  return log;
+}
+
+test('pressing E next to a record opens it and pauses the room', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  const log = standOnFirstRecord(game);
+
+  game.interact();
+
+  assert.equal(game.state, 'log');
+  assert.equal(game.openLog, log.id);
+  assert.deepEqual(game.logsFound, [log.id]);
+
+  const x = game.player.x;
+  game.update(0.5, makeInput({ keys: new Set(['KeyA']) }));
+  assert.equal(game.player.x, x); // paused: holding A does not move Sua
+});
+
+test('pressing E far from a record does nothing', () => {
+  const game = new Game(seededRandom());
+  game.start(); // Sua starts at the room entrance, far from the record
+
+  game.interact();
+
+  assert.equal(game.state, 'playing');
+  assert.equal(game.openLog, null);
+  assert.deepEqual(game.logsFound, []);
+});
+
+test('closing a record returns to play, and a read record does not open again', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  standOnFirstRecord(game);
+  game.interact();
+
+  game.closeLog();
+  assert.equal(game.state, 'playing');
+  assert.equal(game.openLog, null);
+
+  game.interact(); // same spot, record already read
+  assert.equal(game.state, 'playing');
+  assert.equal(game.logsFound.length, 1);
+});
+
+test('pressing E again closes the open record', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  standOnFirstRecord(game);
+
+  game.interact();
+  game.interact();
+
+  assert.equal(game.state, 'playing');
+});
+
+test('a new run starts with no records found', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  standOnFirstRecord(game);
+  game.interact();
+  game.closeLog();
+
+  game.start();
+
+  assert.deepEqual(game.logsFound, []);
 });
