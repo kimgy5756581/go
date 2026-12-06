@@ -20,7 +20,7 @@ const TAIL_SECONDS = 0.03; // tail length = distance the bullet flies in 0.03 s
 export function drawGame(ctx, game) {
   // 1. Room (floor, walls, exit, log, items). The room draws its own
   // things; render.js only sets the order (common rules section 3).
-  drawRoom(ctx, { roomIndex: game.roomIndex, cleared: game.cleared, logsFound: [], items: game.items }, game.seconds);
+  drawRoom(ctx, { roomIndex: game.roomIndex, cleared: game.cleared, logsFound: game.logsFound, items: game.items }, game.seconds);
 
   // 1.5. Item labels: each item's effect floats above it (drawn by
   // rooms.js, which owns the items; render.js only sets the order).

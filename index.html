@@ -7,12 +7,17 @@
     <title>고장 난 계절</title>
     <style>
         :root {
-            --night: #1e1626;    /* page background, deep plum */
+            --night: #1e1626;
+            /* page background, deep plum */
             --veil: rgba(30, 22, 38, 0.86);
-            --cream: #f3e9d2;    /* main text, same as the player stand-in */
-            --blossom: #eaa7bf;  /* spring: start button */
-            --leaf: #8cc084;     /* spring: health bar */
-            --ink: #2a1d2c;      /* text on the button */
+            --cream: #f3e9d2;
+            /* main text, same as the player stand-in */
+            --blossom: #eaa7bf;
+            /* spring: start button */
+            --leaf: #8cc084;
+            /* spring: health bar */
+            --ink: #2a1d2c;
+            /* text on the button */
         }
 
         [hidden] {
@@ -75,6 +80,59 @@
             background: var(--leaf);
         }
 
+        .hud-right {
+            display: flex;
+            gap: 1.4em;
+        }
+
+        /* "Press E" hint: bottom wall band (y 492-540), outside the play area (#8). */
+        #read-hint {
+            position: absolute;
+            left: 50%;
+            bottom: 1.5%;
+            transform: translateX(-50%);
+            margin: 0;
+            padding: 0.3em 0.9em;
+            border-radius: 1em;
+            background: var(--veil);
+            font-size: clamp(12px, 1.7vw, 15px);
+            pointer-events: none;
+        }
+
+        /* An open teacher's record, centred over the paused room (#8). */
+        #log-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: min(34em, 80%);
+            padding: 1.2em 1.5em;
+            border: 1px solid rgba(243, 233, 210, 0.35);
+            border-radius: 0.6em;
+            background: rgba(30, 22, 38, 0.94);
+            line-height: 1.7;
+            word-break: keep-all;
+            /* wrap Korean at word boundaries */
+        }
+
+        #log-title {
+            margin: 0 0 0.5em;
+            font-size: 1.15rem;
+            color: var(--blossom);
+        }
+
+        #log-body {
+            margin: 0;
+            white-space: pre-line;
+            /* the \n before the signature starts a new line */
+        }
+
+        .log-close {
+            margin: 0.9em 0 0;
+            font-size: 0.85rem;
+            opacity: 0.7;
+        }
+
         #title-screen {
             position: absolute;
             inset: 0;
@@ -128,15 +186,29 @@
 
 <body>
     <div class="stage">
-        <canvas id="game" width="960" height="540" aria-label="Game screen. WASD to move, mouse to aim and fire."></canvas>
+        <canvas id="game" width="960" height="540"
+            aria-label="Game screen. WASD to move, mouse to aim and fire."></canvas>
 
         <div id="hud" hidden>
             <div class="hp">
                 <span>체력</span>
-                <div class="hp-track"><div id="hp-fill"></div></div>
+                <div class="hp-track">
+                    <div id="hp-fill"></div>
+                </div>
                 <span id="hp-text"></span>
             </div>
-            <div>점수 <span id="score-text"></span></div>
+            <div class="hud-right">
+                <span>기록 <span id="log-count"></span></span>
+                <span>점수 <span id="score-text"></span></span>
+            </div>
+        </div>
+
+        <p id="read-hint" hidden>E 키로 스승의 기록 읽기</p>
+
+        <div id="log-panel" role="dialog" aria-labelledby="log-title" hidden>
+            <h2 id="log-title"></h2>
+            <p id="log-body"></p>
+            <p class="log-close">E 또는 Esc로 닫기</p>
         </div>
 
         <div id="title-screen">

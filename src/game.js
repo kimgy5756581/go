@@ -8,11 +8,11 @@
 import { createPlayer, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
 import { enemyContact, enemyProjectileHit } from './enemy.js';
-import { createRoomBoss, createRoomEnemy, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
+import { createRoomBoss, createRoomEnemy, damageRoomBoss, playerShotHitsBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
-import { playSfx } from './sfx.js';
+import {  playSfx } from './sfx.js';
 
 export const WIDTH = 960;
 export const HEIGHT = 540;
@@ -20,6 +20,7 @@ export const CONTACT_DAMAGE = 10;
 export const HIT_INVINCIBLE = 0.85;
 export const SCORE_CHASER = 100;
 export const SCORE_BOSS = 1000;
+export const READ_DISTANCE = 40; // how close Sua must be to read a teacher's record (#8)
 const LAST_ROOM_INDEX = ROOM_LAYOUTS.length - 1;
 
 export class Game {
@@ -27,7 +28,7 @@ export class Game {
   // are deterministic; the game uses Math.random by default.
   constructor(random = Math.random) {
     this.random = random;
-    this.state = 'title'; // 'title' | 'playing' | 'over' | 'victory'
+    this.state = 'title'; // 'title' | 'playing' | 'log' | 'over' | 'victory'
     this.seconds = 0;
     this.reset();
   }
@@ -40,6 +41,8 @@ export class Game {
     this.over = false;
     this.cleared = false;
     this.message = '';
+    this.logsFound = []; // ids of the teacher's records read in this run (#8)
+    this.openLog = null; // id of the record on screen, or null
     this.loadRoom(0);
   }
 
@@ -69,6 +72,35 @@ export class Game {
     this.state = 'playing';
   }
 
+  // The unread record within READ_DISTANCE of Sua, or null (#8).
+  readableLog() {
+    if (this.state !== 'playing') return null;
+    const log = ROOM_LAYOUTS[this.roomIndex].log;
+    if (!log || this.logsFound.includes(log.id)) return null;
+    const distance = Math.hypot(log.x - this.player.x, log.y - this.player.y);
+    return distance <= READ_DISTANCE ? log : null;
+  }
+
+  // E key: open a nearby unread record, or close the one on screen (#8).
+  // While a record is open the state is 'log', so update() pauses the room.
+  interact() {
+    if (this.state === 'log') {
+      this.closeLog();
+      return;
+    }
+    const log = this.readableLog();
+    if (!log) return;
+    this.logsFound.push(log.id);
+    this.openLog = log.id;
+    this.state = 'log';
+  }
+
+  closeLog() {
+    if (this.state !== 'log') return;
+    this.openLog = null;
+    this.state = 'playing';
+  }
+
   // input is the object main.js fills: { keys, aim, firing } (#5)
   update(dt, input) {
     // After game over or victory, R starts a fresh run.
@@ -76,6 +108,7 @@ export class Game {
       if (input.keys.has('KeyR')) this.start();
       return;
     }
+    // Nothing moves on the title screen or while a record is open ('log').
     if (this.state !== 'playing') return;
     this.seconds += dt;
 
@@ -106,9 +139,8 @@ export class Game {
           break;
         }
       }
-      if (bullet.life > 0 && this.boss && this.boss.hp > 0 && hits(bullet, this.boss)) {
-        this.boss.hp -= bullet.damage;
-        this.boss.flash = 0.15;
+      if (bullet.life > 0 && this.boss && this.boss.hp > 0 && playerShotHitsBoss(bullet, this.boss)) {
+        this.enemies.push(...damageRoomBoss(this.boss, bullet.damage, this.player, this.blocks, this.roomIndex));
         playSfx(this.boss.hp <= 0 ? 'bossDie' : 'bossHit');
         bullet.life = 0;
         if (this.boss.hp <= 0) this.score += SCORE_BOSS;
@@ -150,7 +182,7 @@ export class Game {
       this.player.hp = 0;
       this.state = 'over';
       this.over = true;
-      this.message = 'Game Over — press R to restart';
+      this.message = 'Game Over ? press R to restart';
       return;
     }
 

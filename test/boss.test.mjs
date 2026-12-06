@@ -2,17 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBoss, updateBoss } from '../src/boss.js';
 
-test('the boss starts with 240 HP and an opening delay', () => {
+test('the boss starts with 540 HP and an opening delay', () => {
   const boss = createBoss();
   assert.equal(boss.kind, 'boss');
-  assert.equal(boss.hp, 240);
+  assert.equal(boss.hp, 540);
   assert.equal(boss.maxHp, boss.hp);
   assert.deepEqual(updateBoss(boss, 0.5), []);
 });
 
 test('the boss fires 8 evenly spaced hostile shots and offsets its next volley', () => {
   const boss = createBoss();
-  const first = updateBoss(boss, 2);
+  assert.deepEqual(updateBoss(boss, 2), []);
+  const first = updateBoss(boss, boss.cooldown);
   assert.equal(first.length, 8);
   for (const [index, shot] of first.entries()) {
     const angle = index * Math.PI / 4;
@@ -23,7 +24,9 @@ test('the boss fires 8 evenly spaced hostile shots and offsets its next volley',
     assert.ok(Math.abs(shot.vy / 185 - Math.sin(angle)) < 1e-8);
   }
   assert.deepEqual(updateBoss(boss, 0.5), []);
-  const second = updateBoss(boss, 2);
+  boss.attackIndex = 0;
+  assert.deepEqual(updateBoss(boss, 2), []);
+  const second = updateBoss(boss, boss.cooldown);
   assert.equal(second.length, 8);
   assert.ok(Math.abs(Math.atan2(second[0].vy, second[0].vx) - Math.PI / 8) < 1e-8);
 });
