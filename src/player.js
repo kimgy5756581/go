@@ -2,6 +2,8 @@ import { makeProjectile } from './projectile.js';
 import { resolveCircle } from './logic.js';
 
 const FRAME_SIZE = 48;
+const SPRITE_SCALE = 1.5;
+const DRAW_SIZE = FRAME_SIZE * SPRITE_SCALE;
 const STEP_SECONDS = 0.13;
 const SIDE_POSE_SECONDS = 0.09;
 const SIDE_LEG_START = 40;
@@ -92,8 +94,8 @@ export function updatePlayer(player, input, blocks, dt) {
       if (len === 0) player.facing = player.attackFacing;
     }
     const tip = WAND_TIP[facing];
-    const shotX = Math.round(player.x - FRAME_SIZE / 2) + tip.x;
-    const shotY = Math.round(player.y + player.r - FRAME_SIZE) + tip.y;
+    const shotX = player.x - DRAW_SIZE / 2 + tip.x * SPRITE_SCALE;
+    const shotY = player.y + player.r - DRAW_SIZE + tip.y * SPRITE_SCALE;
     const angle = Math.atan2(input.aim.y - shotY, input.aim.x - shotX);
     return makeProjectile(shotX, shotY, angle, 520, false, player.damage);
   }
@@ -110,28 +112,33 @@ export function drawPlayer(ctx, player, seconds = 0) {
 
   ctx.save();
 
-  if (combatReady && (showingHit || player.attackTime > 0)) {
+  const playerReady = playerSprite?.complete && playerSprite.naturalWidth > 0;
+  const showingCombat = combatReady && (showingHit || player.attackTime > 0);
+  if (showingCombat || playerReady) {
+    ctx.translate(player.x - DRAW_SIZE / 2, player.y + player.r - DRAW_SIZE);
+    ctx.scale(SPRITE_SCALE, SPRITE_SCALE);
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  if (showingCombat) {
     const column = showingHit ? player.hitFacing : player.attackFacing;
     const sourceX = column * FRAME_SIZE;
-    const x = Math.round(player.x - FRAME_SIZE / 2);
-    const y = Math.round(player.y + player.r - FRAME_SIZE);
-    ctx.imageSmoothingEnabled = false;
-    if (!showingHit && player.walkTime === 0 && playerSprite?.complete && playerSprite.naturalWidth > 0) {
+    if (!showingHit && player.walkTime === 0 && playerReady) {
       const feetHeight = FRAME_SIZE - ATTACK_FEET_START;
       ctx.drawImage(combatSprite, sourceX, 0, FRAME_SIZE, ATTACK_FEET_START,
-        x, y, FRAME_SIZE, ATTACK_FEET_START);
+        0, 0, FRAME_SIZE, ATTACK_FEET_START);
       ctx.drawImage(playerSprite, sourceX, ATTACK_FEET_START, FRAME_SIZE, feetHeight,
-        x, y + ATTACK_FEET_START, FRAME_SIZE, feetHeight);
+        0, ATTACK_FEET_START, FRAME_SIZE, feetHeight);
       // The downward wand crystal extends into the idle-feet crop.
       if (column === DIRECTION.down) {
         ctx.drawImage(combatSprite, sourceX + 22, ATTACK_FEET_START, 4, 4,
-          x + 22, y + ATTACK_FEET_START, 4, 4);
+          22, ATTACK_FEET_START, 4, 4);
       }
     } else {
       ctx.drawImage(combatSprite, sourceX, showingHit ? FRAME_SIZE : 0, FRAME_SIZE, FRAME_SIZE,
-        x, y, FRAME_SIZE, FRAME_SIZE);
+        0, 0, FRAME_SIZE, FRAME_SIZE);
     }
-  } else if (playerSprite?.complete && playerSprite.naturalWidth > 0) {
+  } else if (playerReady) {
     const column = player.facing;
     const sideways = column === DIRECTION.left || column === DIRECTION.right;
     let row = 0;
@@ -143,23 +150,20 @@ export function drawPlayer(ctx, player, seconds = 0) {
       row = 1 + Math.floor(player.walkTime / poseSeconds) % poseCount;
     }
 
-    ctx.imageSmoothingEnabled = false;
     const sourceX = column * FRAME_SIZE;
     const sourceY = row * FRAME_SIZE;
-    const x = Math.round(player.x - FRAME_SIZE / 2);
-    const y = Math.round(player.y + player.r - FRAME_SIZE);
 
     if (sideways && row % 2 === 1) {
       // Lower the upper body on contact poses while keeping the feet planted.
       const upperHeight = SIDE_LEG_START - 1;
       ctx.drawImage(playerSprite, sourceX, sourceY, FRAME_SIZE, upperHeight,
-        x, y + 1, FRAME_SIZE, upperHeight);
+        0, 1, FRAME_SIZE, upperHeight);
       const legHeight = FRAME_SIZE - SIDE_LEG_START;
       ctx.drawImage(playerSprite, sourceX, sourceY + SIDE_LEG_START, FRAME_SIZE, legHeight,
-        x, y + SIDE_LEG_START, FRAME_SIZE, legHeight);
+        0, SIDE_LEG_START, FRAME_SIZE, legHeight);
     } else {
       ctx.drawImage(playerSprite, sourceX, sourceY, FRAME_SIZE, FRAME_SIZE,
-        x, y, FRAME_SIZE, FRAME_SIZE);
+        0, 0, FRAME_SIZE, FRAME_SIZE);
     }
   } else {
     ctx.fillStyle = '#f3e9d2';
