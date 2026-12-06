@@ -49,6 +49,7 @@ export class Game {
     this.exitHint = false; // true while the exit is shut by an unread record
     this.endingT = null; // seconds into the ending sequence (#56), or null
     this.bossDeath = null;
+    this.loadRoom(0);
   }
 
   // Set up one room: walls, enemies, items, and the boss in its boss room.
