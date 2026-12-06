@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
+import { blocked } from '../src/logic.js';
 import { makeProjectile } from '../src/projectile.js';
 import { ROOM_LAYOUTS } from '../src/rooms.js';
 
@@ -105,7 +106,7 @@ test('clearing a room and touching the exit moves to the next room', () => {
 
   assert.equal(game.roomIndex, 1); // spring boss room: no chasers, boss waits
   assert.equal(game.enemies.length, 0);
-  assert.equal(game.boss.hp, 240);
+  assert.equal(game.boss.hp, 540);
   assert.equal(game.player.x, 110); // back at the next room's entrance
 });
 
@@ -113,7 +114,8 @@ test('defeating the spring boss opens the exit to the summer mob zone', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(1);
-  game.boss.hp = 20; // one shot kills
+  game.boss.hp = 20; // one shot kills after both reinforcement waves
+  game.boss.nextSummon = 2;
   game.bullets.push(makeProjectile(game.boss.x, game.boss.y, 0, 0, false, 20));
 
   game.update(0.016, makeInput());
@@ -131,13 +133,34 @@ test('the spring and winter boss rooms spawn distinct bosses', () => {
   const game = new Game(seededRandom());
   game.loadRoom(1);
 
-  assert.equal(game.boss.hp, 240);
-  assert.equal(game.boss.maxHp, 240);
+  assert.equal(game.boss.hp, 540);
+  assert.equal(game.boss.maxHp, 540);
   assert.equal(game.enemies.length, 0);
 
   game.loadRoom(7);
-  assert.equal(game.boss.hp, 900);
+  assert.equal(game.boss.hp, 1800);
   assert.equal(game.enemies.length, 0);
+});
+
+test('player shots hit the visible body of each boss beyond its contact radius', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  for (const room of [1, 3, 5, 7]) {
+    game.loadRoom(room);
+    const { x, y, hp, r } = game.boss;
+    const bodyShot = makeProjectile(x + 70, y, 0, 0, false, 20);
+    const miss = makeProjectile(x + 130, y, 0, 0, false, 20);
+    assert.ok(bodyShot.x - x > r + bodyShot.r);
+    game.bullets.push(bodyShot, miss);
+    game.player.x = x + 70;
+    game.player.y = y;
+
+    game.update(0, makeInput());
+
+    assert.equal(game.boss.hp, hp - bodyShot.damage);
+    assert.deepEqual(game.bullets, [miss]);
+    assert.equal(game.player.hp, game.player.maxHp);
+  }
 });
 
 test('defeating a chaser scores 100', () => {
@@ -153,16 +176,92 @@ test('defeating a chaser scores 100', () => {
   assert.equal(game.enemies.length, 8);
 });
 
-test('the boss fires a volley after 1.7 seconds', () => {
+test('the boss winds up before firing the opening volley', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(1);
 
   game.update(1.7, makeInput());
+  assert.equal(game.bullets.length, 0);
+  assert.equal(game.boss.phase, 'warning');
+  game.update(game.boss.cooldown, makeInput());
 
   const enemyShots = game.bullets.filter((b) => b.enemy);
   assert.equal(enemyShots.length, 8);
 });
+
+for (const room of [1, 3, 5, 7]) {
+  test(`room ${room + 1}: both waves summon two of each role and shield the boss without stopping attacks`, () => {
+    const game = new Game(seededRandom());
+    game.start();
+    game.loadRoom(room);
+    const boss = game.boss;
+    const fireAt = (target, damage = boss.maxHp) =>
+      game.bullets.push(makeProjectile(target.x, target.y, 0, 0, false, damage));
+
+    game.update(boss.cooldown, makeInput());
+    assert.equal(boss.phase, 'warning');
+    fireAt(boss, boss.maxHp / 3 - 1);
+    game.update(0, makeInput());
+    assert.equal(boss.hp, boss.maxHp * 2 / 3 + 1);
+    assert.equal(game.enemies.length, 0);
+
+    for (const threshold of [boss.maxHp * 2 / 3, boss.maxHp / 3]) {
+      const currentAttack = boss.attack;
+      fireAt(boss);
+      fireAt(boss); // excess damage and additional hits cannot skip the wave
+      game.update(0, makeInput());
+      assert.equal(boss.hp, threshold);
+      assert.equal(boss.attack, currentAttack);
+      assert.deepEqual(game.enemies.map(enemy => enemy.kind).sort(),
+        ['assassin', 'assassin', 'chaser', 'chaser', 'mage', 'mage']);
+      for (const [index, enemy] of game.enemies.entries()) {
+        assert.equal(enemy.season, boss.season);
+        assert.equal(blocked(enemy.x, enemy.y, enemy.r, game.blocks), false);
+        assert.ok(Math.hypot(enemy.x - game.player.x, enemy.y - game.player.y) >= 230);
+        assert.ok(Math.hypot(enemy.x - boss.x, enemy.y - boss.y) > enemy.r + boss.r);
+        for (const other of game.enemies.slice(0, index)) {
+          assert.ok(Math.hypot(enemy.x - other.x, enemy.y - other.y) > enemy.r + other.r);
+        }
+      }
+
+      for (const enemy of game.enemies.slice(0, -1)) fireAt(enemy);
+      fireAt(boss);
+      game.update(0, makeInput());
+      assert.equal(game.enemies.length, 1);
+      assert.equal(boss.hp, threshold);
+      assert.equal(game.cleared, false);
+      assert.ok(game.bullets.every(bullet => bullet.enemy));
+
+      if (threshold === boss.maxHp * 2 / 3) {
+        game.update(boss.cooldown, makeInput());
+        if (room === 5) {
+          assert.equal(boss.phase, 'charging');
+          const beforeCharge = boss.x;
+          game.update(0.05, makeInput());
+          assert.ok(boss.x < beforeCharge);
+        } else {
+          assert.ok(game.bullets.some(bullet => bullet.enemy));
+        }
+        assert.equal(game.enemies.length, 1);
+        assert.equal(boss.hp, threshold);
+      }
+
+      fireAt(game.enemies[0]);
+      fireAt(boss, 1);
+      game.update(0, makeInput());
+      assert.equal(game.enemies.length, 0);
+      assert.equal(boss.hp, threshold - 1);
+    }
+
+    fireAt(boss);
+    game.update(0, makeInput());
+    assert.equal(boss.hp, 0);
+    assert.equal(game.enemies.length, 0);
+    assert.equal(game.cleared, true);
+    assert.equal(game.state, room === 7 ? 'victory' : 'playing');
+  });
+}
 
 test('an enemy bullet hurts the player', () => {
   const game = new Game(seededRandom());
@@ -297,7 +396,7 @@ test('game over on 0 HP, and R restarts', () => {
   game.update(0.016, makeInput());
 
   assert.equal(game.state, 'over');
-  assert.equal(game.message, 'Game Over — press R to restart');
+  assert.equal(game.message, 'Game Over ? press R to restart');
 
   game.update(0.016, makeInput({ keys: new Set(['KeyR']) }));
 

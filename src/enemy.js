@@ -7,6 +7,7 @@ if (sprite) sprite.src = new URL('../assets/enemy/chaser_front_idle_1.png', impo
 
 const CHASER = { radius: 14, hp: 40, speed: 90 };
 const SHOOTER = { radius: 13, hp: 40, interval: 1.4, speed: 215, damage: 10 };
+export const ENEMY_DRAW_SCALE = 1.5 * 0.85;
 
 export function createEnemy(kind, x, y, room) {
   if (kind !== 'chaser' && kind !== 'shooter') {
@@ -64,6 +65,7 @@ export function drawEnemy(ctx, enemy, seconds) {
 
   ctx.save();
   ctx.translate(enemy.x, enemy.y);
+  ctx.scale(ENEMY_DRAW_SCALE, ENEMY_DRAW_SCALE);
   if (enemy.kind === 'shooter') {
     ctx.fillStyle = enemy.flash > 0 ? '#fff5d8' : '#8ad3f2';
     ctx.beginPath();
