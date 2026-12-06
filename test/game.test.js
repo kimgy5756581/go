@@ -136,6 +136,27 @@ test('the spring and winter boss rooms spawn distinct bosses', () => {
   assert.equal(game.enemies.length, 0);
 });
 
+test('player shots hit the visible body of each boss beyond its contact radius', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  for (const room of [1, 3, 5, 7]) {
+    game.loadRoom(room);
+    const { x, y, hp, r } = game.boss;
+    const bodyShot = makeProjectile(x + 70, y, 0, 0, false, 20);
+    const miss = makeProjectile(x + 130, y, 0, 0, false, 20);
+    assert.ok(bodyShot.x - x > r + bodyShot.r);
+    game.bullets.push(bodyShot, miss);
+    game.player.x = x + 70;
+    game.player.y = y;
+
+    game.update(0, makeInput());
+
+    assert.equal(game.boss.hp, hp - bodyShot.damage);
+    assert.deepEqual(game.bullets, [miss]);
+    assert.equal(game.player.hp, game.player.maxHp);
+  }
+});
+
 test('defeating a chaser scores 100', () => {
   const game = new Game(seededRandom());
   game.start();

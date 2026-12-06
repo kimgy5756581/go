@@ -8,7 +8,7 @@
 import { createPlayer, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
 import { enemyContact, enemyProjectileHit } from './enemy.js';
-import { createRoomBoss, createRoomEnemy, damageRoomBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
+import { createRoomBoss, createRoomEnemy, damageRoomBoss, playerShotHitsBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
@@ -137,7 +137,7 @@ export class Game {
           break;
         }
       }
-      if (bullet.life > 0 && this.boss && this.boss.hp > 0 && hits(bullet, this.boss)) {
+      if (bullet.life > 0 && this.boss && this.boss.hp > 0 && playerShotHitsBoss(bullet, this.boss)) {
         this.enemies.push(...damageRoomBoss(this.boss, bullet.damage, this.player, this.blocks, this.roomIndex));
         bullet.life = 0;
         if (this.boss.hp <= 0) this.score += SCORE_BOSS;
