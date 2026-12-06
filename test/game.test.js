@@ -330,7 +330,10 @@ test('the winter boss defeat ignites the final record, and reading it wins the r
   game.player.y = 270;
   game.update(0, makeInput());
   assert.equal(game.state, 'playing');
-  game.boss.hp = 0;
+  game.boss.hp = 1;
+  game.boss.shielded = false;
+  game.bullets.push(makeProjectile(480, 200, 0, 0, false, 1));
+  game.update(0.016, makeInput());
   game.update(0, makeInput());
   assert.ok(game.bossDeath);
   assert.equal(game.cleared, true);
