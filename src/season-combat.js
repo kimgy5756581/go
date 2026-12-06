@@ -12,6 +12,13 @@ const BOSS_DRAW_SIZE = 144 * 2;
 const REINFORCEMENT_SPACING = 66;
 const SUMMON_WAVES = 2;
 const SUMMONS_PER_ROLE = 2;
+// Match the sprite bodies while keeping the pointy edges of the artwork outside the hit area.
+const BOSS_HIT_RADII = {
+  spring: { x: 90, y: 82 },
+  summer: { x: 105, y: 80 },
+  autumn: { x: 102, y: 70 },
+  winter: { x: 105, y: 105 },
+};
 
 function monsterSprite(entity) {
   if (typeof Image !== 'function') return null;
@@ -50,6 +57,13 @@ export function createRoomBoss(season) {
 
 function isBossShielded(boss) {
   return boss.reinforcements.some(enemy => enemy.hp > 0);
+}
+
+export function playerShotHitsBoss(shot, boss) {
+  const radii = BOSS_HIT_RADII[boss.season];
+  const dx = (shot.x - boss.x) / (radii.x + shot.r);
+  const dy = (shot.y - boss.y) / (radii.y + shot.r);
+  return Math.hypot(dx, dy) <= 1;
 }
 
 // Prefer positions near the boss while keeping the normal spawn distance from the player.
