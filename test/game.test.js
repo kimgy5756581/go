@@ -75,7 +75,17 @@ test('the boss death motion plays before the winter victory lands', () => {
   assert.ok(game.bossDeath);
   assert.equal(game.state, 'playing'); // victory waits for the motion
   game.update(1, makeInput());
-  assert.equal(game.bossDeath, null);
+    assert.equal(game.bossDeath, null);
+  assert.equal(game.state, 'playing');
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.state, 'log');
+  game.closeLog();
+  assert.equal(game.state, 'ending');
+  game.update(10, makeInput());
+  
   assert.equal(game.state, 'victory');
 });
 
