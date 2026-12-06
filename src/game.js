@@ -219,7 +219,7 @@ export class Game {
       return;
     }
     // The exit is enabled after the encounter is cleared.
-    if (this.cleared) {
+    if (this.cleared && !this.bossDeath) {
       const exit = ROOM_LAYOUTS[this.roomIndex].exit;
       if (exit && touchesExit(this.player, exit)) {
         if (this.roomIndex === LAST_ROOM_INDEX) {

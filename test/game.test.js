@@ -74,7 +74,10 @@ test('the boss death motion plays before the winter victory lands', () => {
   assert.equal(game.boss.hp, 0);
   assert.ok(game.bossDeath);
   assert.equal(game.state, 'playing'); // victory waits for the motion
-  game.update(1, makeInput());
+  game.update(0.99, makeInput());
+  assert.ok(game.bossDeath);
+  assert.equal(game.state, 'playing');
+  game.update(0.01, makeInput());
   assert.equal(game.bossDeath, null);
   assert.equal(game.state, 'victory');
 });
@@ -125,7 +128,7 @@ test('clearing a room and touching the exit moves to the next room', () => {
   assert.equal(game.player.x, 110); // back at the next room's entrance
 });
 
-test('defeating the spring boss opens the exit to the summer mob zone', () => {
+test('the spring boss exit opens after the full death animation', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(1);
@@ -139,7 +142,9 @@ test('defeating the spring boss opens the exit to the summer mob zone', () => {
   assert.equal(game.cleared, true);
   game.player.x = 900;
   game.player.y = 270;
-  game.update(0.016, makeInput());
+  game.update(0.5, makeInput());
+  assert.equal(game.roomIndex, 1);
+  game.update(0.5, makeInput());
   assert.equal(game.roomIndex, 2);
   assert.equal(game.enemies.length, 11);
 });
