@@ -1,6 +1,6 @@
 // Draw order only (common rules section 3, Member 4).
 // Each owner draws their own things; render.js only sets the order.
-import { WIDTH, HEIGHT } from './game.js';
+import { ENDING_FADE_SECONDS, WIDTH, HEIGHT } from './game.js';
 import { drawRoom, drawItemLabels, itemLabelColor } from './rooms.js';
 import { ITEMS } from './items.js';
 import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
@@ -66,13 +66,60 @@ export function drawGame(ctx, game) {
     }
   }
 
-  // 6. Message (game over / victory / room cleared).
-  if (game.message) {
+  // Exit gate hint: the way on stays shut until the record is read.
+  if (game.exitHint) {
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#182733';
+    ctx.fillStyle = '#ffd76a';
+    const hint = "Read the teacher's record first — press E by the glowing star";
+    ctx.strokeText(hint, WIDTH / 2, 84);
+    ctx.fillText(hint, WIDTH / 2, 84);
+    ctx.textAlign = 'left';
+  }
+
+  // 6. Message (game over / victory / room cleared). During the ending
+  // the credits carry the words instead.
+  if (game.message && game.endingT === null) {
     ctx.fillStyle = '#ffffff';
     ctx.font = '20px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(game.message, WIDTH / 2, HEIGHT / 2);
     ctx.textAlign = 'left';
+  }
+
+  // 7. Ending (#56): fade to white, then the credits.
+  if (game.endingT !== null) {
+    const fade = Math.min(1, game.endingT / ENDING_FADE_SECONDS);
+    ctx.fillStyle = `rgba(255, 255, 255, ${fade})`;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    const creditsAlpha = Math.min(1, Math.max(0, (game.endingT - ENDING_FADE_SECONDS) / 1.5));
+    if (creditsAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = creditsAlpha;
+      ctx.fillStyle = '#203038';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 30px sans-serif';
+      ctx.fillText('Seasons Out of Order', WIDTH / 2, 150);
+      ctx.font = '16px sans-serif';
+      ctx.fillText('The seasons return.', WIDTH / 2, 185);
+      const lines = [
+        'Member 1 — dwkwak0308-jpg · Player & combat',
+        'Member 2 — harry9716 · Enemies & boss',
+        'Member 3 — kimgy5756581 · Rooms, items & music',
+        'Member 4 — calvin2001 · Progression, UI & story',
+        '',
+        'Music generated with Gemini',
+        'Thank you for playing',
+      ];
+      lines.forEach((line, i) => ctx.fillText(line, WIDTH / 2, 240 + i * 26));
+      if (game.state === 'victory') {
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('Press R to play again', WIDTH / 2, 240 + lines.length * 26 + 16);
+      }
+      ctx.restore();
+      ctx.textAlign = 'left';
+    }
   }
 }
 
