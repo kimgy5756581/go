@@ -51,14 +51,15 @@ test('a boss locks its aim when the attack winds up', () => {
 
 function recordStrokes() {
   const strokes = [];
-  let path, dash;
+  let path, dash, arcs;
   const ctx = {
-    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, closePath() {}, fill() {}, arc() {},
-    beginPath() { path = []; },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, closePath() {}, fill() {},
+    beginPath() { path = []; arcs = []; },
+    arc(x, y, r, start, end) { arcs.push([x, y, r, start, end]); },
     moveTo(x, y) { path.push([x, y]); },
     lineTo(x, y) { path.push([x, y]); },
     setLineDash(pattern) { dash = pattern; },
-    stroke() { strokes.push({ path, dash, color: this.strokeStyle }); },
+    stroke() { strokes.push({ path, arcs, dash, color: this.strokeStyle }); },
   };
   return { ctx, strokes };
 }
@@ -119,6 +120,35 @@ test('an antler charge shows a red line to its stopping point before a solid obs
   assert.ok(boss.x < 500 && boss.x >= 370 + boss.r);
   assert.equal(blocked(boss.x, boss.y, boss.r, blocks), false);
 });
+
+for (const [obstacle, blocks, target] of [
+  ['wall', [], { x: PLAY_AREA.x + 12, y: 270 }],
+  ['nearby block', [{ x: 565, y: 200, w: 30, h: 140 }], { x: 650, y: 270 }],
+]) {
+  test(`an antler charge blocked by a ${obstacle} warns and fires a radial burst`, () => {
+    const boss = createRoomBoss('autumn');
+    if (obstacle === 'wall') boss.x = PLAY_AREA.x + boss.r;
+    const start = [boss.x, boss.y];
+    assert.deepEqual(updateRoomBoss(boss, target, blocks, boss.cooldown), []);
+    assert.equal(boss.phase, 'warning');
+    const { ctx, strokes } = recordStrokes();
+    drawBossAttackCue(ctx, boss);
+    assert.equal(strokes.length, 1);
+    assert.equal(strokes[0].color, '#ff6666');
+    assert.deepEqual(strokes[0].path, []);
+    assert.deepEqual(strokes[0].arcs, [[boss.x, boss.y, boss.r + 14, 0, 2 * Math.PI]]);
+
+    const shots = updateRoomBoss(boss, target, blocks, boss.cooldown);
+    assert.equal(shots.length, 8);
+    assert.ok(shots.every(shot => shot.enemy && !blocked(shot.x, shot.y, shot.r, blocks)));
+    assert.ok(shots.some(shot => shot.vx > 0) && shots.some(shot => shot.vx < 0));
+    assert.deepEqual([boss.x, boss.y], start);
+    assert.equal(boss.phase, 'ready');
+
+    updateRoomBoss(boss, target, blocks, boss.cooldown);
+    assert.equal(boss.attack.name, 'Acorn Scatter');
+  });
+}
 
 test('only assassins show a red charge line during enemy wind-up', () => {
   const { ctx, strokes } = recordStrokes();
