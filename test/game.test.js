@@ -259,7 +259,20 @@ for (const room of [1, 3, 5, 7]) {
     assert.equal(boss.hp, 0);
     assert.equal(game.enemies.length, 0);
     assert.equal(game.cleared, true);
-    assert.equal(game.state, room === 7 ? 'victory' : 'playing');
+    assert.equal(game.state, 'playing');
+    if (room === 7) {
+      // The winter boss kill ignites the final record; victory comes
+      // only after reading it (#56/#68).
+      const log = ROOM_LAYOUTS[7].log;
+      game.player.x = log.x;
+      game.player.y = log.y;
+      game.interact();
+      assert.equal(game.state, 'log');
+      game.closeLog();
+      assert.equal(game.state, 'ending');
+      game.update(10, makeInput());
+      assert.equal(game.state, 'victory');
+    }
   });
 }
 
@@ -275,7 +288,7 @@ test('an enemy bullet hurts the player', () => {
   assert.equal(game.bullets.length, 0);
 });
 
-test('the winter room ends through the final record, not the boss kill alone', () => {
+test('the winter boss defeat ignites the final record, and reading it wins the run', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(7);
@@ -286,14 +299,14 @@ test('the winter room ends through the final record, not the boss kill alone', (
   game.boss.hp = 0;
   game.update(0, makeInput());
   assert.equal(game.cleared, true);
-  assert.equal(game.state, 'playing'); // the final record ignites; no instant victory
+  assert.equal(game.state, 'playing'); // no instant victory (#56/#68)
   const log = ROOM_LAYOUTS[7].log;
   game.player.x = log.x;
   game.player.y = log.y;
   game.interact();
   assert.equal(game.state, 'log');
   game.closeLog();
-  assert.equal(game.state, 'ending'); // white fade + credits (#56)
+  assert.equal(game.state, 'ending');
   game.update(10, makeInput());
   assert.equal(game.state, 'victory');
 });
