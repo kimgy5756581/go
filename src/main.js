@@ -50,7 +50,6 @@ window.addEventListener('keydown', (event) => {
   if (event.code !== 'KeyM') return;
   const on = !isMusicEnabled();
   setMusicEnabled(on);
-  if (on) playMusic(ROOM_LAYOUTS[game.roomIndex].musicId);
 });
 // Alt+Tab while holding a key means keyup never arrives; clear everything
 window.addEventListener('blur', () => {
