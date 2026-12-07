@@ -60,10 +60,12 @@ export const ROOM_LAYOUTS = [
     exit: { x: 884, y: 230, w: 36, h: 80 },
     log: null,
     itemSpots: [],
-    // 보스 결투장. 가운데 벚꽃나무만 남긴다. 보스 출현 자리(740, 270) 주변은 비워 둔다.
-    // 나무는 결투장 한복판 엄폐물이다.
+    // 보스 결투장. 네 모서리 부쉬 + 가운데 엄폐물 2개 + 위로 쓰러진 벚꽃나무.
+    // 보스 출현 자리(740, 270) 주변은 비워 둔다. 쓰러진 나무가 결투장을 세로로 가르는 엄폐물이다.
+    // 막히는 건 밑둥과 누운 줄기뿐이고, 꽃잎 더미는 밟고 지나갈 수 있다.
     blocks: [
-      [410, 205, 140, 130, 'tree'], // 가운데 벚꽃나무(가지까지 있는 큰 나무)
+      [463, 150, 34, 180, 'fallen'], // 위로 쓰러진 벚꽃나무 줄기
+      [448, 330, 64, 54, 'stump'], // 나무 밑둥(나이테가 보이는 단면)
     ],
   },
   {
@@ -609,6 +611,188 @@ function drawTree(ctx, bx, by, bw, bh, season) {
   }
 }
 
+
+// 타원: 가로줄 rect로 쌓아 그린다. 밑둥 단면·옹이·그림자용.
+function drawEllipse(ctx, cx, cy, rx, ry, color) {
+  ctx.fillStyle = color;
+  for (let y = -ry; y <= ry; y += 2) {
+    const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry))));
+    ctx.fillRect(cx - w, cy + y, w * 2, 2);
+  }
+}
+
+// 쓰러진 나무 장식용 결정적 의사난수(인덱스 해시). rand 소비 순서와 무관하게 고정된다.
+function treeRandom(i, k) {
+  const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+// 벚꽃 한 송이: 꽃잎 4장 + 밝은 중심. depth 0(위·밝음)~1(아래·짙음).
+function drawBlossom(ctx, x, y, depth) {
+  ctx.fillStyle = depth < 0.33 ? '#ffd7e8' : depth < 0.66 ? '#f7b8d0' : '#f28bb4';
+  ctx.fillRect(x - 2, y - 1, 2, 2);
+  ctx.fillRect(x + 1, y - 1, 2, 2);
+  ctx.fillRect(x - 1, y - 2, 2, 2);
+  ctx.fillRect(x - 1, y + 1, 2, 2);
+  ctx.fillStyle = '#fff6d8';
+  ctx.fillRect(x - 0.5, y - 0.5, 1.6, 1.6);
+}
+
+// 벚꽃 뭉치: 짙은 바탕 위에 꽃송이를 뿌려 입체감을 낸다.
+function drawBlossomCluster(ctx, cx, cy, rx, ry, count, seed) {
+  drawEllipse(ctx, cx, cy + 3, rx, ry, '#e06a9c');
+  drawEllipse(ctx, cx, cy, rx * 0.92, ry * 0.9, '#f28bb4');
+  for (let i = 0; i < count; i++) {
+    const a = treeRandom(i + seed, 1) * Math.PI * 2;
+    const rr = Math.pow(treeRandom(i + seed, 2), 0.55);
+    const fx = cx + Math.cos(a) * rr * rx * 0.92;
+    const fy = cy + Math.sin(a) * rr * ry * 0.9;
+    drawBlossom(ctx, fx, fy, (fy - (cy - ry)) / (2 * ry));
+  }
+}
+
+// 가지: 계단식으로 가늘어지며 뻗고 끝에 벚꽃 뭉치가 달린다.
+function drawBranch(ctx, x, y, dir, len, seed) {
+  const steps = Math.floor(len / 4);
+  for (let s = 0; s < steps; s++) {
+    const t = s / steps;
+    const bx = x + dir * s * 4;
+    const by = y - s * 2.2 - Math.sin(t * 2) * 2;
+    const w = Math.max(2, 8 * (1 - t * 0.75));
+    ctx.fillStyle = '#6b4a2a';
+    ctx.fillRect(bx - (dir > 0 ? 0 : w), by, w, Math.max(2, w * 0.7));
+    ctx.fillStyle = '#8a6238';
+    ctx.fillRect(bx - (dir > 0 ? 0 : w), by, w, 2);
+  }
+  drawBlossomCluster(ctx, x + dir * len, y - steps * 2.2 - 4, 20, 11, 26, seed);
+}
+
+// 나무 밑둥: 나이테가 정면으로 보이는 단면 + 옆면·뿌리. 블록 64x54 기준.
+function drawStump(ctx, bx, by, bw, bh) {
+  const cx = bx + bw / 2;
+  const topY = by + 18;
+  drawEllipse(ctx, cx, by + bh, 42, 8, 'rgba(0,0,0,0.22)');
+  // 옆면: 세로 결이 있는 껍질 벽
+  ctx.fillStyle = '#5d3f24';
+  ctx.fillRect(bx + 2, by + 26, bw - 4, bh - 28);
+  ctx.fillStyle = '#46301a';
+  for (let gx = bx + 8; gx < bx + bw - 6; gx += 9) ctx.fillRect(gx, by + 28, 3, bh - 32);
+  ctx.fillStyle = '#6b4a2a';
+  ctx.fillRect(bx + 2, by + 26, bw - 4, 4);
+  // 뿌리
+  ctx.fillStyle = '#54381f';
+  ctx.fillRect(bx - 4, by + bh - 8, 14, 8);
+  ctx.fillRect(bx + bw - 10, by + bh - 8, 14, 8);
+  ctx.fillRect(cx - 8, by + bh - 4, 16, 6);
+  // 단면: 나이테 동심 타원
+  drawEllipse(ctx, cx, topY, 31, 18, '#6b4a2a');
+  drawEllipse(ctx, cx, topY, 27, 15, '#d9b380');
+  drawEllipse(ctx, cx, topY, 21, 12, '#c9a06c');
+  drawEllipse(ctx, cx, topY, 15, 9, '#e3c08d');
+  drawEllipse(ctx, cx, topY, 9, 5, '#b98d54');
+  drawEllipse(ctx, cx, topY, 4, 3, '#a87f4a');
+  // 갈라진 금 + 줄기 쪽 부러진 가시
+  ctx.fillStyle = '#a87f4a';
+  ctx.fillRect(cx, topY, 16, 2);
+  ctx.fillRect(cx - 14, topY - 8, 2, 10);
+  ctx.fillStyle = '#d9b380';
+  ctx.fillRect(cx - 16, topY - 16, 5, 7);
+  ctx.fillStyle = '#c9a06c';
+  ctx.fillRect(cx + 8, topY - 17, 5, 8);
+  // 단면 위 꽃잎
+  ctx.fillStyle = '#f7b8d0';
+  for (const [dx, dy] of [[-16, -4], [14, 4], [0, -10], [-8, 8]]) {
+    ctx.fillRect(cx + dx, topY + dy, 6, 4);
+  }
+}
+
+// 위로 쓰러진 벚꽃나무: 굽은 줄기 + 가지 + 꽃 왕관 + 흩어진 꽃잎.
+// 블록은 줄기(34x180)이고, 왕관·꽃잎은 블록 밖까지 그린다(밟고 지나갈 수 있다).
+function drawFallenTree(ctx, bx, by, bw, bh) {
+  const cx = bx + bw / 2;
+  const baseY = by + bh;
+  const petalColors = ['#f7b8d0', '#ffd7e8', '#f28bb4', '#fff0f6'];
+  // 바닥 꽃잎: 왕관 아래 빽빽하게, 멀어질수록 성기게
+  for (let i = 0; i < 90; i++) {
+    const a = treeRandom(i, 1) * Math.PI * 2;
+    const rr = Math.pow(treeRandom(i, 2), 0.6);
+    ctx.fillStyle = petalColors[i % 4];
+    ctx.fillRect(cx + Math.cos(a) * rr * 145, by + 5 + Math.sin(a) * rr * 75 + rr * 70, 4 + (i % 3), 3);
+    ctx.fillRect(cx + Math.cos(a) * rr * 145 + 1, by + 4 + Math.sin(a) * rr * 75 + rr * 70, 2, 1);
+  }
+  for (let i = 0; i < 34; i++) {
+    ctx.fillStyle = petalColors[i % 4];
+    ctx.fillRect(bx - 38 + treeRandom(i, 3) * 115, by + 45 + treeRandom(i, 4) * 185, 5, 3);
+  }
+  // 줄기 그림자(오른쪽)
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  for (let y = baseY; y > by + 2; y -= 4) {
+    const t = (baseY - y) / bh;
+    const w = 36 - 10 * t;
+    ctx.fillRect(cx + Math.sin(t * 2.2) * 6 + w / 2 - 2, y, 10, 4);
+  }
+  // 줄기 몸통: 위로 갈수록 가늘어지고 살짝 굽는다
+  for (let y = baseY; y > by; y -= 4) {
+    const t = (baseY - y) / bh;
+    const w = 36 - 10 * t;
+    const x0 = cx + Math.sin(t * 2.2) * 6 - w / 2;
+    ctx.fillStyle = '#6b4a2a';
+    ctx.fillRect(x0, y, w, 4);
+    ctx.fillStyle = '#8a6238';
+    ctx.fillRect(x0, y, w * 0.2, 4);
+    ctx.fillStyle = '#54381f';
+    ctx.fillRect(x0 + w * 0.68, y, w * 0.32, 4);
+    ctx.fillStyle = '#46301a';
+    ctx.fillRect(x0 + w - 2, y, 2, 4);
+  }
+  // 껍질 결
+  for (let i = 0; i < 64; i++) {
+    const t = treeRandom(i, 5);
+    const y = baseY - t * (bh - 8);
+    const w = 36 - 10 * t;
+    const gx = cx + Math.sin(t * 2.2) * 6 - w / 2 + 3 + treeRandom(i, 6) * (w - 6);
+    ctx.fillStyle = treeRandom(i, 8) > 0.5 ? '#54381f' : '#7d5a36';
+    ctx.fillRect(gx, y, 2, 6 + treeRandom(i, 7) * 10);
+  }
+  // 옹이
+  for (const [kx, ky] of [[cx + 6, by + 82], [cx - 6, by + 136], [cx + 10, by + 42]]) {
+    drawEllipse(ctx, kx, ky, 5, 4, '#54381f');
+    drawEllipse(ctx, kx, ky, 3, 2, '#8a6238');
+    drawEllipse(ctx, kx, ky, 1.5, 1.2, '#46301a');
+  }
+  // 그늘쪽 이끼
+  ctx.fillStyle = '#5d7d43';
+  for (let i = 0; i < 9; i++) {
+    const t = treeRandom(i, 9) * 0.5;
+    const y = baseY - t * bh;
+    const w = 36 - 10 * t;
+    ctx.fillRect(cx + Math.sin(t * 2.2) * 6 + w * 0.18, y, 5 + treeRandom(i, 10) * 5, 3);
+  }
+  // 가지 4갈래
+  drawBranch(ctx, bx + 3, by + 148, -1, 38, 11);
+  drawBranch(ctx, bx + bw - 1, by + 108, 1, 44, 23);
+  drawBranch(ctx, bx + 5, by + 64, -1, 50, 37);
+  drawBranch(ctx, bx + bw - 3, by + 28, 1, 38, 51);
+  // 부러진 끝(밑둥 쪽)
+  ctx.fillStyle = '#d9b380';
+  ctx.fillRect(bx + 1, baseY - 6, bw - 2, 7);
+  ctx.fillStyle = '#e3c08d';
+  for (const [dx, dy, w, h] of [[3, -12, 4, 7], [11, -15, 4, 9], [21, -13, 4, 7], [29, -11, 4, 6]]) {
+    ctx.fillRect(bx + dx, baseY + dy, w, h);
+  }
+  // 꽃 왕관 + 늘어진 꽃잎 줄
+  drawBlossomCluster(ctx, cx, by - 10, 88, 34, 95, 101);
+  drawBlossomCluster(ctx, cx - 62, by + 22, 42, 20, 40, 202);
+  drawBlossomCluster(ctx, cx + 64, by + 30, 46, 22, 44, 303);
+  for (let s = 0; s < 6; s++) {
+    const sx = cx - 50 + s * 20 + treeRandom(s, 12) * 8;
+    for (let d = 0; d < 6; d++) {
+      ctx.fillStyle = d % 2 ? '#f7b8d0' : '#ffd7e8';
+      ctx.fillRect(sx, by + 18 + d * 6, 3, 3);
+    }
+  }
+}
+
 // 정적 레이어 그리기: 바닥·돌담·낙하물·장애물·들꽃. 방마다 고정 시드로 결정적이다.
 // fillRect만 쓴다. drawRoom이 브라우저에서는 이걸 오프스크린 캔버스에 한 번만
 // 그리고, 테스트 환경에서는 매번 직접 그린다.
@@ -706,7 +890,9 @@ function renderStatic(ctx, layout, seed) {
           ctx.fillRect(x, y, 8, 5);
         }
       }
-    } else drawBush(ctx, bx, by, bw, bh, rand); // 'flower' 등: 풀숲 부쉬
+    } else if (kind === 'stump') drawStump(ctx, bx, by, bw, bh);
+    else if (kind === 'fallen') drawFallenTree(ctx, bx, by, bw, bh);
+    else drawBush(ctx, bx, by, bw, bh, rand); // 'flower' 등: 풀숲 부쉬
   }
 
   // 바닥 들꽃: 봄·여름만. 줄기+잎까지 있는 꽃송이 20송이.
