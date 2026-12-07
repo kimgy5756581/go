@@ -206,6 +206,23 @@ function drawShield(ctx, player) {
   ctx.restore();
 }
 
+function drawBlinkBar(ctx, player) {
+  if (!player.blinkUnlocked) return;
+
+  const width = 30;
+  const x = player.x - width / 2;
+  const y = Math.max(20, player.y - 66);
+  const ready = 1 - player.blinkCooldown / BLINK_COOLDOWN;
+  ctx.save();
+  ctx.fillStyle = '#c9a227';
+  ctx.fillRect(x, y, width, 4);
+  ctx.fillStyle = '#253243';
+  ctx.fillRect(x + 1, y + 1, width - 2, 2);
+  ctx.fillStyle = '#ffe066';
+  ctx.fillRect(x + 1, y + 1, (width - 2) * ready, 2);
+  ctx.restore();
+}
+
 export function drawPlayer(ctx, player, seconds = 0) {
   const playerReady = playerSprite?.complete && playerSprite.naturalWidth > 0;
   if (player.blinkEffect && playerReady) {
@@ -222,22 +239,11 @@ export function drawPlayer(ctx, player, seconds = 0) {
     ctx.restore();
   }
 
-  if (player.blinkCooldown > 0) {
-    const width = 30;
-    const x = player.x - width / 2;
-    const y = player.y + player.r - DRAW_SIZE - 3;
-    ctx.save();
-    ctx.fillStyle = '#253243';
-    ctx.fillRect(x, y, width, 4);
-    ctx.fillStyle = '#b7f5ff';
-    ctx.fillRect(x, y, width * (1 - player.blinkCooldown / BLINK_COOLDOWN), 4);
-    ctx.restore();
-  }
-
   const combatReady = combatSprite?.complete && combatSprite.naturalWidth > 0;
   const showingHit = combatReady && player.hitTime > 0;
   if (!showingHit && !player.blinkEffect && player.invincible > 0 && Math.floor(seconds * 10) % 2 === 0) {
     drawShield(ctx, player);
+    drawBlinkBar(ctx, player);
     return;
   }
 
@@ -304,4 +310,5 @@ export function drawPlayer(ctx, player, seconds = 0) {
 
   ctx.restore();
   drawShield(ctx, player);
+  drawBlinkBar(ctx, player);
 }

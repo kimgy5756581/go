@@ -62,6 +62,7 @@ export class Game {
     this.blocks = roomBlocks(index);
     this.player.x = layout.spawn.x;
     this.player.y = layout.spawn.y;
+    this.player.blinkCooldown = 0;
     if (this.player.shieldUnlocked) {
       this.player.shield = this.player.shieldMax;
       this.player.shieldDelay = 0;

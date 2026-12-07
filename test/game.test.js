@@ -615,6 +615,21 @@ test('Blink is locked until Sua reads the first record', () => {
   assert.ok(game.player.blinkEffect);
 });
 
+test('room entry resets the Blink cooldown and preserves the unlock', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  standOnFirstRecord(game);
+  game.interact();
+  game.closeLog();
+  game.update(1 / 60, makeInput({ keys: new Set(['ShiftLeft']) }));
+  assert.equal(game.player.blinkCooldown, 3);
+
+  game.loadRoom(1);
+
+  assert.equal(game.player.blinkCooldown, 0);
+  assert.equal(game.player.blinkUnlocked, true);
+});
+
 test('the second record unlocks Mana Shield and room entry refills it', () => {
   const game = new Game(seededRandom());
   game.start();
