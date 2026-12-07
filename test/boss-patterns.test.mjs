@@ -7,18 +7,25 @@ import { blocked, PLAY_AREA } from '../src/logic.js';
 const player = { x: 400, y: 270 };
 
 for (const [season, names, counts] of [
-  ['spring', ['Blossom Ring', 'Petal Fan', 'Thorn Cross', 'Seed Rain'], [[8], [5], [4, 4], [11]]],
-  ['summer', ['Water Fan', 'Lily Cannon', 'Twin Ripples', 'Rising Current'], [[3], [1, 1, 1], [10, 10], [6]]],
+  ['spring', ['Blossom Ring', 'Petal Fan', 'Thorn Cross', 'Seed Rain', 'Blossom Quake'], [[8], [5], [4, 4], [11], null]],
+  ['summer', ['Water Fan', 'Lily Cannon', 'Twin Ripples', 'Rising Current', 'Monsoon'], [[3], [1, 1, 1], [10, 10], [6], null]],
   ['autumn', ['Antler Charge', 'Acorn Scatter', 'Leaf Squall', 'Bramble Pincer'], [[], [7], [5, 5], [6, 6]]],
-  ['winter', ['Frozen Crown', 'Icicle Rain', 'Shattering Star', 'Whiteout'], [[12], [13, 13], [12, 12], [6, 6, 6]]],
+  ['winter', ['Frozen Crown', 'Icicle Rain', 'Shattering Star', 'Whiteout', 'Frost Nova'], [[12], [13, 13], [12, 12], [6, 6, 6], null]],
 ]) {
-  test(`${season}: all four attacks wind up, fire in order, and repeat`, () => {
+  test(`${season}: all attacks wind up, start in order, and repeat`, () => {
     const boss = createRoomBoss(season);
     for (const [index, name] of names.entries()) {
       assert.deepEqual(updateRoomBoss(boss, player, [], boss.cooldown), []);
       assert.equal(boss.phase, 'warning');
       assert.equal(boss.attack.name, name);
       const waveCounts = counts[index];
+      if (waveCounts === null) {
+        assert.deepEqual(updateRoomBoss(boss, player, [], boss.cooldown), []);
+        assert.equal(boss.phase, 'area');
+        assert.deepEqual(updateRoomBoss(boss, player, [], boss.cooldown), []);
+        assert.equal(boss.phase, 'ready');
+        continue;
+      }
       if (!waveCounts.length) {
         updateRoomBoss(boss, player, [], boss.cooldown);
         assert.equal(boss.phase, 'charging');

@@ -13,6 +13,7 @@ import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
 import { FINAL_LETTER_ID } from './story.js';
+import { takeBossAreaDamage } from './boss-area-attacks.js';
 
 export const WIDTH = 960;
 export const HEIGHT = 540;
@@ -101,6 +102,8 @@ export class Game {
     if (!log) return;
     this.logsFound.push(log.id);
     if (this.roomIndex === LAST_ROOM_INDEX) playMusic('ending'); // credits theme starts the moment the last record is opened
+    // Reading the first record grants Blink for the rest of this run.
+    if (log.id === 1) this.player.blinkUnlocked = true;
     this.openLog = log.id;
     this.state = 'log';
   }
@@ -172,7 +175,7 @@ export class Game {
 
     // 3. The boss fires its volley; the shots join the same bullet list.
     if (this.boss) {
-      const volley = updateRoomBoss(this.boss, this.player, this.blocks, dt);
+      const volley = updateRoomBoss(this.boss, this.player, this.blocks, dt, this.random);
       for (const shot of volley) this.bullets.push(shot);
     }
 
@@ -225,6 +228,9 @@ export class Game {
       }
       this.bullets = this.bullets.filter((b) => b.life > 0);
     }
+
+    const areaDamage = takeBossAreaDamage(this.boss, this.player);
+    if (areaDamage > 0) this.hurtPlayer(areaDamage);
 
     if (this.player.hp <= 0) {
       this.player.hp = 0;

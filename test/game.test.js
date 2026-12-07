@@ -59,6 +59,31 @@ test('holding fire while playing adds a bullet', () => {
   assert.equal(game.bullets.length, 1);
 });
 
+test('a diagonal shot from the top wall is not cancelled by the wand-tip spawn', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.player.x = 480;
+  game.player.y = 60; // hugging the top wall (play area starts at y 48)
+  game.update(0.016, makeInput({ firing: true, aim: { x: 700, y: 300 } }));
+  assert.equal(game.bullets.length, 1);
+  game.update(0.016, makeInput());
+  assert.equal(game.bullets.length, 1); // still flying, not eaten by the wall
+  assert.ok(game.bullets[0].y > 60); // travelled down-right into the room
+});
+
+test('a shot from the left wall toward the room still fires', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.player.x = 52; // hugging the left wall
+  game.player.y = 270;
+  game.update(0.016, makeInput({ firing: true, aim: { x: 400, y: 120 } }));
+  assert.equal(game.bullets.length, 1);
+  game.update(0.016, makeInput());
+  assert.equal(game.bullets.length, 1);
+});
+
 test('a bullet whose life runs out is removed', () => {
   const game = new Game();
   game.start();
@@ -565,4 +590,27 @@ test('a new run starts with no records found', () => {
   game.start();
 
   assert.deepEqual(game.logsFound, []);
+});
+
+test('Blink is locked until Sua reads the first record', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  const shift = makeInput({ keys: new Set(['ShiftLeft']) });
+  const { x, y } = game.player;
+
+  assert.equal(game.player.blinkUnlocked, false);
+  game.update(1 / 60, shift);
+  assert.deepEqual([game.player.x, game.player.y], [x, y]);
+
+  standOnFirstRecord(game);
+  assert.equal(game.player.blinkUnlocked, false);
+  game.interact();
+  assert.equal(game.openLog, 1);
+  assert.equal(game.player.blinkUnlocked, true);
+
+  game.closeLog();
+  game.update(1 / 60, makeInput());
+  game.update(1 / 60, shift);
+  assert.equal(game.player.blinkCooldown, 3);
+  assert.ok(game.player.blinkEffect);
 });

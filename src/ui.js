@@ -60,7 +60,10 @@ export function createUI(game) {
       logPanel.hidden = story === null;
       if (story) {
         logTitle.textContent = story.title;
-        logBody.textContent = story.body;
+        // Teach the Shift control in the record that grants the ability.
+        logBody.textContent = game.openLog === 1 && game.player.blinkUnlocked
+          ? `${story.body}\n\nNew ability unlocked! Press Shift to Blink.`
+          : story.body;
       }
       // The final letter (#56) is longer, so the panel gets wider for it.
       logPanel.classList.toggle('long', game.openLog === FINAL_LETTER_ID);

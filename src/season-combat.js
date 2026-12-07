@@ -12,6 +12,7 @@ const BOSS_DRAW_SIZE = 144 * 2;
 const REINFORCEMENT_SPACING = 66;
 const SUMMON_WAVES = 2;
 const SUMMONS_PER_ROLE = 2;
+const CAST_POSE_SECONDS = 0.16;
 // Match the sprite bodies while keeping the pointy edges of the artwork outside the hit area.
 const BOSS_HIT_RADII = {
   spring: { x: 90, y: 82 },
@@ -199,6 +200,7 @@ export function updateRoomEnemy(enemy, player, blocks, dt) {
     if (wasCharging && enemy.phase === 'recovery') enemy.cooldown = Math.max(enemy.cooldown, p.dashCooldown);
     return [];
   }
+  enemy.castRecovery = Math.max(0, (enemy.castRecovery ?? 0) - dt);
   enemy.cooldown -= dt;
   if (enemy.cooldown > 0) return [];
   if (enemy.phase !== 'warning') {
@@ -206,20 +208,24 @@ export function updateRoomEnemy(enemy, player, blocks, dt) {
     return [];
   }
   enemy.phase = 'ready';
+  let shots;
   if (enemy.kind === 'shooter') {
     // The warning locked the aim; use the shared shooter's shot and cooldown.
     const target = { x: enemy.x + Math.cos(enemy.angle), y: enemy.y + Math.sin(enemy.angle) };
     enemy.cooldown = 0;
     const shot = updateEnemy(enemy, target, blocks, 0);
-    return shot ? [shot] : [];
+    shots = shot ? [shot] : [];
+  } else {
+    enemy.cooldown = p.interval;
+    shots = Array.from({ length: p.shots }, (_, i) =>
+      shoot(enemy, enemy.angle + (i - (p.shots - 1) / 2) * p.spread));
   }
-  enemy.cooldown = p.interval;
-  return Array.from({ length: p.shots }, (_, i) =>
-    shoot(enemy, enemy.angle + (i - (p.shots - 1) / 2) * p.spread));
+  if (shots.length > 0) enemy.castRecovery = CAST_POSE_SECONDS;
+  return shots;
 }
 
-export function updateRoomBoss(boss, player, blocks, dt) {
-  return updateBoss(boss, dt, player, blocks);
+export function updateRoomBoss(boss, player, blocks, dt, random) {
+  return updateBoss(boss, dt, player, blocks, random);
 }
 
 export function drawRoomEnemy(ctx, entity, seconds) {
@@ -272,7 +278,12 @@ function drawSeasonMonster(ctx, entity, seconds) {
     const height = sprite.naturalHeight * scale;
     ctx.imageSmoothingEnabled = false;
     if (entity.flash > 0) ctx.filter = 'brightness(1.7)';
-    const pose = isBoss && entity.phase !== 'charging' ? idleBossFrame(seconds) : 0;
+    let pose = 0;
+    if (isBoss && entity.phase !== 'charging') pose = idleBossFrame(seconds);
+    if (profile.role === 'mage') {
+      if (entity.castRecovery > 0) pose = 'castRelease';
+      else if (entity.phase === 'warning' && entity.cooldown <= CAST_POSE_SECONDS) pose = 'castWindup';
+    }
     ctx.drawImage(monsterPose(sprite, pose), -width / 2, -height / 2, width, height);
     ctx.restore();
     return;
