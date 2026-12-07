@@ -59,6 +59,31 @@ test('holding fire while playing adds a bullet', () => {
   assert.equal(game.bullets.length, 1);
 });
 
+test('a diagonal shot from the top wall is not cancelled by the wand-tip spawn', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.player.x = 480;
+  game.player.y = 60; // hugging the top wall (play area starts at y 48)
+  game.update(0.016, makeInput({ firing: true, aim: { x: 700, y: 300 } }));
+  assert.equal(game.bullets.length, 1);
+  game.update(0.016, makeInput());
+  assert.equal(game.bullets.length, 1); // still flying, not eaten by the wall
+  assert.ok(game.bullets[0].y > 60); // travelled down-right into the room
+});
+
+test('a shot from the left wall toward the room still fires', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.player.x = 52; // hugging the left wall
+  game.player.y = 270;
+  game.update(0.016, makeInput({ firing: true, aim: { x: 400, y: 120 } }));
+  assert.equal(game.bullets.length, 1);
+  game.update(0.016, makeInput());
+  assert.equal(game.bullets.length, 1);
+});
+
 test('a bullet whose life runs out is removed', () => {
   const game = new Game();
   game.start();
