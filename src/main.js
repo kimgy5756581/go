@@ -36,7 +36,7 @@ canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
 window.addEventListener('keydown', (event) => input.keys.add(event.code));
 window.addEventListener('keyup', (event) => input.keys.delete(event.code));
-// M: music on/off. Sound defaults OFF (common rules §7). Turning it on
+// M: music on/off. Music defaults ON (common rules §7); M turns it off. Turning it on
 // starts the current room's track; game.js switches tracks on room change.
 // E reads a nearby teacher's record or closes it; Esc also closes it (#8).
 // event.repeat is skipped so holding E does not open and close over and over.
