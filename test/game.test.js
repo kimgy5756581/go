@@ -4,6 +4,7 @@ import { Game } from '../src/game.js';
 import { blocked } from '../src/logic.js';
 import { makeProjectile } from '../src/projectile.js';
 import { ROOM_LAYOUTS } from '../src/rooms.js';
+import { FINAL_LETTER_ID } from '../src/story.js';
 
 // Same shape main.js fills (#5). The aim points straight right of the start position.
 function makeInput(overrides = {}) {
@@ -58,7 +59,7 @@ test('holding fire while playing adds a bullet', () => {
   assert.equal(game.bullets.length, 1);
 });
 
-test('the boss death motion plays before the winter victory lands', () => {
+test('the winter records wait for the full boss death animation', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(7);
@@ -73,13 +74,50 @@ test('the boss death motion plays before the winter victory lands', () => {
   for (let i = 0; i < 40 && game.boss.hp > 0; i++) game.update(0.016, makeInput());
   assert.equal(game.boss.hp, 0);
   assert.ok(game.bossDeath);
-  assert.equal(game.state, 'playing'); // victory waits for the motion
+  assert.equal(game.state, 'playing');
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
   game.update(0.99, makeInput());
   assert.ok(game.bossDeath);
+  assert.equal(game.readableLog(), null);
+  game.interact();
   assert.equal(game.state, 'playing');
   game.update(0.01, makeInput());
   assert.equal(game.bossDeath, null);
+  assert.equal(game.state, 'playing');
+  game.interact();
+  assert.equal(game.state, 'log');
+  game.closeLog(); // winter letter -> final letter (#56)
+  game.closeLog();
+  assert.equal(game.state, 'ending');
+  game.update(10, makeInput());
   assert.equal(game.state, 'victory');
+});
+
+test('a diagonal shot from the top wall is not cancelled by the wand-tip spawn', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.player.x = 480;
+  game.player.y = 60; // hugging the top wall (play area starts at y 48)
+  game.update(0.016, makeInput({ firing: true, aim: { x: 700, y: 300 } }));
+  assert.equal(game.bullets.length, 1);
+  game.update(0.016, makeInput());
+  assert.equal(game.bullets.length, 1); // still flying, not eaten by the wall
+  assert.ok(game.bullets[0].y > 60); // travelled down-right into the room
+});
+
+test('a shot from the left wall toward the room still fires', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.player.x = 52; // hugging the left wall
+  game.player.y = 270;
+  game.update(0.016, makeInput({ firing: true, aim: { x: 400, y: 120 } }));
+  assert.equal(game.bullets.length, 1);
+  game.update(0.016, makeInput());
+  assert.equal(game.bullets.length, 1);
 });
 
 test('a bullet whose life runs out is removed', () => {
@@ -117,6 +155,12 @@ test('clearing a room and touching the exit moves to the next room', () => {
   const game = new Game(seededRandom());
   game.start();
   game.enemies = []; // room cleared
+  game.update(0, makeInput()); // cleared, so the record wakes
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact(); // read the record so the exit gate opens
+  game.closeLog();
   game.player.x = 900; // inside the exit (884-920, 230-310)
   game.player.y = 270;
 
@@ -281,7 +325,22 @@ for (const room of [1, 3, 5, 7]) {
     assert.equal(game.cleared, true);
     assert.ok(game.bossDeath); // death motion starts on the killing hit
     game.update(1, makeInput()); // let the death motion finish
-    assert.equal(game.state, room === 7 ? 'victory' : 'playing');
+    assert.equal(game.bossDeath, null);
+    assert.equal(game.state, 'playing');
+    if (room === 7) {
+      // The winter boss kill ignites the final record; victory comes
+      // only after reading it (#56/#68).
+      const log = ROOM_LAYOUTS[7].log;
+      game.player.x = log.x;
+      game.player.y = log.y;
+      game.interact();
+      assert.equal(game.state, 'log');
+      game.closeLog(); // winter letter -> final letter (#56)
+      game.closeLog();
+      assert.equal(game.state, 'ending');
+      game.update(10, makeInput());
+      assert.equal(game.state, 'victory');
+    }
   });
 }
 
@@ -297,7 +356,7 @@ test('an enemy bullet hurts the player', () => {
   assert.equal(game.bullets.length, 0);
 });
 
-test('the winter exit is locked until boss defeat, which wins the run', () => {
+test('the winter boss defeat ignites the final record, and reading it wins the run', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(7);
@@ -305,8 +364,155 @@ test('the winter exit is locked until boss defeat, which wins the run', () => {
   game.player.y = 270;
   game.update(0, makeInput());
   assert.equal(game.state, 'playing');
+  game.boss.hp = 20;
+  game.boss.nextSummon = 2;
+  game.bullets.push(makeProjectile(game.boss.x, game.boss.y, 0, 0, false, 20));
+  game.update(0.016, makeInput());
+  game.update(0, makeInput());
+  assert.ok(game.bossDeath);
+  assert.equal(game.cleared, true);
+  assert.equal(game.state, 'playing'); // no instant victory (#56/#68)
+  game.update(1, makeInput());
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.state, 'log');
+  game.closeLog(); // winter letter -> final letter (#56)
+  game.closeLog();
+  assert.equal(game.state, 'ending');
+  game.update(10, makeInput());
+  assert.equal(game.state, 'victory');
+});
+
+test('closing the winter letter opens the final letter, and closing that starts the ending', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7);
   game.boss.hp = 0;
   game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact(); // E opens the winter letter
+  assert.equal(game.openLog, log.id);
+  const foundBefore = [...game.logsFound];
+
+  game.interact(); // E closes it, and the final letter opens in its place
+  assert.equal(game.state, 'log');
+  assert.equal(game.openLog, FINAL_LETTER_ID);
+  assert.deepEqual(game.logsFound, foundBefore); // the final letter is not a room record
+
+  game.update(1, makeInput());
+  assert.equal(game.state, 'log'); // the room stays paused while it is open
+
+  game.interact(); // E closes the final letter
+  assert.equal(game.openLog, null);
+  assert.equal(game.state, 'ending');
+  assert.equal(game.endingT, 0);
+});
+
+test('records in other rooms never lead to the final letter', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  game.closeLog();
+  assert.equal(game.openLog, null);
+  assert.equal(game.state, 'playing');
+});
+
+test('the exit stays shut while the room record is unread', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.update(0, makeInput());
+  assert.equal(game.cleared, true);
+  game.player.x = 900;
+  game.player.y = 270;
+  game.update(0.016, makeInput());
+  assert.equal(game.roomIndex, 0); // still in room 1
+  assert.equal(game.exitHint, true);
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  game.closeLog();
+  game.player.x = 900;
+  game.player.y = 270;
+  game.update(0.016, makeInput());
+  assert.equal(game.roomIndex, 1); // gate opens after reading
+});
+
+test('a record cannot be read before the room is cleared', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  assert.equal(game.cleared, false);
+  assert.equal(game.readableLog(), null); // dormant until the room is cleared
+  game.interact();
+  assert.equal(game.state, 'playing');
+  assert.deepEqual(game.logsFound, []);
+  game.enemies = [];
+  game.update(0, makeInput());
+  assert.equal(game.cleared, true);
+  assert.equal(game.readableLog().id, log.id);
+  game.interact();
+  assert.equal(game.state, 'log');
+});
+
+test('holding R through the ending neither skips the credits nor restarts', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7);
+  game.boss.hp = 0;
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.state, 'log');
+  const heldR = makeInput({ keys: new Set(['KeyR']) });
+  game.update(0.016, heldR); // R already down before the ending starts
+  game.closeLog(); // winter letter -> final letter (#56)
+  game.closeLog();
+  assert.equal(game.state, 'ending');
+  game.update(0.016, heldR);
+  assert.equal(game.state, 'ending'); // held R does not skip
+  game.update(0.016, heldR);
+  assert.equal(game.state, 'ending');
+  game.update(0.016, makeInput()); // release R
+  game.update(0.016, heldR); // fresh press skips to the credits' end
+  assert.equal(game.state, 'victory');
+  game.update(0.016, heldR);
+  assert.equal(game.state, 'victory'); // still holding: no restart
+  assert.equal(game.roomIndex, 7);
+  game.update(0.016, makeInput()); // release R
+  game.update(0.016, heldR); // fresh press restarts the run
+  assert.equal(game.state, 'playing');
+  assert.equal(game.roomIndex, 0);
+});
+
+test('R skips the ending fade to the credits end', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7);
+  game.boss.hp = 0;
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  game.closeLog(); // winter letter -> final letter (#56)
+  game.closeLog();
+  assert.equal(game.state, 'ending');
+  game.update(0.016, makeInput({ keys: new Set(['KeyR']) }));
   assert.equal(game.state, 'victory');
 });
 
@@ -360,6 +566,8 @@ test('a repair kit at full HP stays on the floor and records no pickup', () => {
 // Teacher's records (#8). The first room has record 1; ROOM_LAYOUTS says where.
 function standOnFirstRecord(game) {
   const log = ROOM_LAYOUTS[0].log;
+  game.enemies = [];
+  game.update(0, makeInput()); // room cleared: the record wakes
   game.player.x = log.x;
   game.player.y = log.y;
   return log;
@@ -428,4 +636,27 @@ test('a new run starts with no records found', () => {
   game.start();
 
   assert.deepEqual(game.logsFound, []);
+});
+
+test('Blink is locked until Sua reads the first record', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  const shift = makeInput({ keys: new Set(['ShiftLeft']) });
+  const { x, y } = game.player;
+
+  assert.equal(game.player.blinkUnlocked, false);
+  game.update(1 / 60, shift);
+  assert.deepEqual([game.player.x, game.player.y], [x, y]);
+
+  standOnFirstRecord(game);
+  assert.equal(game.player.blinkUnlocked, false);
+  game.interact();
+  assert.equal(game.openLog, 1);
+  assert.equal(game.player.blinkUnlocked, true);
+
+  game.closeLog();
+  game.update(1 / 60, makeInput());
+  game.update(1 / 60, shift);
+  assert.equal(game.player.blinkCooldown, 3);
+  assert.ok(game.player.blinkEffect);
 });
