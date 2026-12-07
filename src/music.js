@@ -3,7 +3,7 @@
 //   spring-mob.mp3, spring-boss.mp3, summer-mob.mp3, summer-boss.mp3,
 //   autumn-mob.mp3, autumn-boss.mp3, winter-mob.mp3, winter-boss.mp3
 // 곡 파일이 아직 없어도 게임이 멈추지 않는다. 없는 파일은 경고만 남기고 조용히 넘어간다.
-// 기본값은 소리 OFF. M 키가 setMusicEnabled(true)를 부른다 (main.js).
+// 기본값은 소리 ON. M 키가 켜고 끈다 (main.js). 브라우저 자동 재생 정책 때문에 첫 클릭 전에는 조용할 수 있다.
 // game.js는 방이 바뀔 때(loadRoom) playMusic(layout.musicId)를 부른다.
 
 // 방별 곡. 파일은 assets/music/에 둔다. 파일명은 musicId와 같다.
@@ -16,6 +16,7 @@ export const TRACKS = {
   'autumn-boss': 'assets/music/autumn-boss.mp3',
   'winter-mob': 'assets/music/winter-mob.mp3',
   'winter-boss': 'assets/music/winter-boss.mp3',
+  ending: 'assets/music/ending.mp3', // credits (#56): Where the Map Ends (Gemini)
 };
 
 // Gemini로 만들 8곡의 방향. 곡을 만들 때 이 메모를 프롬프트에 붙인다.
@@ -31,7 +32,7 @@ export const TRACK_NOTES = {
   'winter-boss': 'Final boss battle in a silent ice hall. Epic orchestra and choir-like pads, 140 BPM, the grandest track.',
 };
 
-let enabled = false; // 기본값 OFF
+let enabled = true; // 기본값 ON — M 키로 끈다
 let current = null; // 지금 재생 중인 Audio
 let currentId = null;
 
