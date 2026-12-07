@@ -614,3 +614,73 @@ test('Blink is locked until Sua reads the first record', () => {
   assert.equal(game.player.blinkCooldown, 3);
   assert.ok(game.player.blinkEffect);
 });
+
+test('room entry resets the Blink cooldown and preserves the unlock', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  standOnFirstRecord(game);
+  game.interact();
+  game.closeLog();
+  game.update(1 / 60, makeInput({ keys: new Set(['ShiftLeft']) }));
+  assert.equal(game.player.blinkCooldown, 3);
+
+  game.loadRoom(1);
+
+  assert.equal(game.player.blinkCooldown, 0);
+  assert.equal(game.player.blinkUnlocked, true);
+});
+
+test('the second record unlocks Mana Shield and room entry refills it', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  standOnFirstRecord(game);
+  game.interact();
+  assert.equal(game.player.shieldUnlocked, false);
+  game.closeLog();
+
+  game.loadRoom(2);
+  game.enemies = [];
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[2].log;
+  Object.assign(game.player, { x: log.x, y: log.y });
+  game.interact();
+  assert.equal(game.player.shieldUnlocked, true);
+  assert.equal(game.player.shield, 30);
+  game.closeLog();
+
+  game.hurtPlayer(10);
+  assert.equal(game.player.shield, 20);
+  assert.equal(game.player.hp, 100);
+  game.hurtPlayer(25);
+  assert.equal(game.player.shield, 0);
+  assert.equal(game.player.hp, 95);
+
+  game.loadRoom(3);
+  assert.equal(game.player.shield, 30);
+  assert.equal(game.player.shieldDelay, 0);
+  assert.equal(game.player.hp, 95);
+
+  game.start();
+  assert.equal(game.player.shieldUnlocked, false);
+  assert.equal(game.player.shield, 0);
+});
+
+test('Mana Shield waits four seconds after the latest hit and caps recharge', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  Object.assign(game.player, { shieldUnlocked: true, shield: 30 });
+
+  game.hurtPlayer(20);
+  game.update(2, makeInput());
+  assert.equal(game.player.shield, 10);
+
+  game.hurtPlayer(5);
+  game.update(3, makeInput());
+  assert.equal(game.player.shield, 5);
+  game.update(1.5, makeInput());
+  assert.equal(game.player.shieldDelay, 0);
+  assert.equal(game.player.shield, 11);
+  game.update(2, makeInput());
+  assert.equal(game.player.shield, 30);
+});

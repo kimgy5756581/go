@@ -5,7 +5,7 @@
 // The winter boss room is the finale (#31); the separate Tree of Seasons
 // encounter (#18 / #29) is outside the eight-room plan.
 // Each room loads its own music track; M toggles music in main.js.
-import { createPlayer, updatePlayer } from './player.js';
+import { createPlayer, SHIELD_RECHARGE_DELAY, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
 import { enemyContact, enemyProjectileHit } from './enemy.js';
 import { createRoomBoss, createRoomEnemy, damageRoomBoss, playerShotHitsBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
@@ -54,7 +54,7 @@ export class Game {
   }
 
   // Set up one room: walls, enemies, items, and the boss in its boss room.
-  // The player keeps HP and upgrades across rooms; only the position resets.
+  // The player keeps HP and upgrades across rooms; the Mana Shield refills on entry.
   loadRoom(index) {
     const layout = ROOM_LAYOUTS[index];
     this.roomIndex = index;
@@ -62,6 +62,11 @@ export class Game {
     this.blocks = roomBlocks(index);
     this.player.x = layout.spawn.x;
     this.player.y = layout.spawn.y;
+    this.player.blinkCooldown = 0;
+    if (this.player.shieldUnlocked) {
+      this.player.shield = this.player.shieldMax;
+      this.player.shieldDelay = 0;
+    }
     this.enemies = [];
     for (let i = 0; i < layout.enemyCount; i++) {
       const pos = spawnPosition(this.random, this.player, this.blocks);
@@ -103,6 +108,10 @@ export class Game {
     this.logsFound.push(log.id);
     // Reading the first record grants Blink for the rest of this run.
     if (log.id === 1) this.player.blinkUnlocked = true;
+    if (this.logsFound.length === 2) {
+      this.player.shieldUnlocked = true;
+      this.player.shield = this.player.shieldMax;
+    }
     this.openLog = log.id;
     this.state = 'log';
   }
@@ -280,6 +289,12 @@ export class Game {
   }
 
   hurtPlayer(damage) {
+    if (this.player.shieldUnlocked && damage > 0) {
+      const absorbed = Math.min(this.player.shield, damage);
+      this.player.shield -= absorbed;
+      this.player.shieldDelay = SHIELD_RECHARGE_DELAY;
+      damage -= absorbed;
+    }
     this.player.hp -= damage;
     this.player.invincible = HIT_INVINCIBLE;
   }
