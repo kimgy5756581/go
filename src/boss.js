@@ -12,8 +12,8 @@ export function createBoss() {
     cooldown: 1.7, flash: 0, volley: 0 };
 }
 
-export function updateBoss(boss, dt, player = boss, blocks = []) {
-  return updateSeasonBoss(boss, player, blocks, dt);
+export function updateBoss(boss, dt, player = boss, blocks = [], random) {
+  return updateSeasonBoss(boss, player, blocks, dt, random);
 }
 
 export function drawBoss(ctx, boss, seconds) {

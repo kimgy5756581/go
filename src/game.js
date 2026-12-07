@@ -13,6 +13,7 @@ import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
 import { FINAL_LETTER_ID } from './story.js';
+import { takeBossAreaDamage } from './boss-area-attacks.js';
 import { playSfx } from './sfx.js';
 
 export const WIDTH = 960;
@@ -176,7 +177,7 @@ export class Game {
 
     // 3. The boss fires its volley; the shots join the same bullet list.
     if (this.boss) {
-      const volley = updateRoomBoss(this.boss, this.player, this.blocks, dt);
+      const volley = updateRoomBoss(this.boss, this.player, this.blocks, dt, this.random);
       for (const shot of volley) this.bullets.push(shot);
     }
 
@@ -231,6 +232,9 @@ export class Game {
       }
       this.bullets = this.bullets.filter((b) => b.life > 0);
     }
+
+    const areaDamage = takeBossAreaDamage(this.boss, this.player);
+    if (areaDamage > 0) this.hurtPlayer(areaDamage);
 
     if (this.player.hp <= 0) {
       this.player.hp = 0;
