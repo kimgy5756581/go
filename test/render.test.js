@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawBullet } from '../src/render.js';
+import { drawBullet, drawEnding } from '../src/render.js';
+import { ENDING_FADE_SECONDS, ENDING_TOTAL_SECONDS } from '../src/game.js';
+import { CREDITS } from '../src/story.js';
 import { makeProjectile } from '../src/projectile.js';
 
 // A stand-in for the canvas context that remembers what was drawn.
@@ -44,4 +46,32 @@ test('a bullet with no speed is drawn without a tail and without errors', () => 
   drawBullet(ctx, makeProjectile(100, 100, 0, 0, false, 20));
   assert.equal(ctx.strokes, 0);
   assert.ok(ctx.arcs.every(Number.isFinite));
+});
+
+// A stand-in that remembers the words written on the canvas.
+function textContext() {
+  const ctx = { texts: [] };
+  ctx.fillRect = () => {};
+  ctx.save = () => {};
+  ctx.restore = () => {};
+  ctx.fillText = (text) => ctx.texts.push(text);
+  return ctx;
+}
+
+test('the ending shows only the white fade before the credits fade in', () => {
+  const ctx = textContext();
+  drawEnding(ctx, { endingT: ENDING_FADE_SECONDS / 2, state: 'ending' });
+  assert.deepEqual(ctx.texts, []);
+});
+
+test('the credits are drawn from story.js, with the restart hint only at victory', () => {
+  const during = textContext();
+  drawEnding(during, { endingT: ENDING_FADE_SECONDS + 2, state: 'ending' });
+  assert.ok(during.texts.includes(CREDITS.title));
+  for (const line of CREDITS.lines) assert.ok(during.texts.includes(line), `missing line: ${line}`);
+  assert.ok(!during.texts.includes(CREDITS.restart));
+
+  const after = textContext();
+  drawEnding(after, { endingT: ENDING_TOTAL_SECONDS, state: 'victory' });
+  assert.ok(after.texts.includes(CREDITS.restart));
 });

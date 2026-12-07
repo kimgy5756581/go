@@ -1,6 +1,6 @@
 // Start screen and HUD (Member 4).
 // Reads game data and shows it. It never changes numbers itself (common rules 2.5).
-import { STORY_LOGS, storyFor } from './story.js';
+import { STORY_LOGS, FINAL_LETTER_ID, storyFor } from './story.js';
 
 export function createUI(game) {
   const titleScreen = document.querySelector('#title-screen');
@@ -22,10 +22,11 @@ export function createUI(game) {
 
   function update() {
     if (game.state !== shown.state) {
-      // The title screen shows only before the first start. Once the run
-      // begins, the HUD stays visible through game over and victory.
+      // The title screen shows only before the first start. The HUD shows
+      // during the run and at game over; the ending and credits (#56) get
+      // the whole screen.
       titleScreen.hidden = game.state !== 'title';
-      hud.hidden = game.state === 'title';
+      hud.hidden = game.state === 'title' || game.state === 'ending' || game.state === 'victory';
       shown.state = game.state;
     }
 
@@ -64,6 +65,8 @@ export function createUI(game) {
           ? `${story.body}\n\nNew ability unlocked! Press Shift to Blink.`
           : story.body;
       }
+      // The final letter (#56) is longer, so the panel gets wider for it.
+      logPanel.classList.toggle('long', game.openLog === FINAL_LETTER_ID);
       shown.openLog = game.openLog;
     }
   }
