@@ -1,5 +1,5 @@
 import { makeProjectile } from './projectile.js';
-import { blocked, resolveCircle } from './logic.js';
+import { resolveCircle } from './logic.js';
 
 const FRAME_SIZE = 48;
 const SPRITE_SCALE = 1.5;
@@ -10,10 +10,6 @@ const SIDE_LEG_START = 40;
 const ATTACK_FEET_START = 38;
 const ATTACK_POSE_SECONDS = 0.12;
 const HIT_POSE_SECONDS = 0.18;
-const BLINK_DISTANCE = 130;
-const BLINK_INVINCIBILITY_SECONDS = 0.15;
-const BLINK_COOLDOWN = 3;
-const BLINK_EFFECT_SECONDS = 0.16;
 
 // Columns in sua.png: down, up, left, right.
 const DIRECTION = { down: 0, up: 1, left: 2, right: 3 };
@@ -34,8 +30,7 @@ export function createPlayer() {
   return { x: 110, y: 270, r: 12, hp: maxHp, maxHp, speed: 185,
     damage: 20, fireInterval: 0.3, cooldown: 0, invincible: 0, facing: DIRECTION.down, walkTime: 0,
     attackTime: 0, attackFacing: DIRECTION.down, hitTime: 0, hitFacing: DIRECTION.down,
-    lastObservedHp: maxHp, moveFacing: DIRECTION.down, moveDx: 0, moveDy: 1,
-    blinkUnlocked: false, blinkCooldown: 0, shiftHeld: false, blinkEffect: null };
+    lastObservedHp: maxHp };
 }
 
 export function showPlayerHitPose(player) {
@@ -44,35 +39,7 @@ export function showPlayerHitPose(player) {
   player.attackTime = 0;
 }
 
-function tryBlink(player, blocks) {
-  const { x, y, r, moveFacing, moveDx, moveDy } = player;
-  // Keep the farthest clear landing in range. If the far side is out of range,
-  // the last clear point stays on this side of the obstacle.
-  for (let distance = 1; distance <= BLINK_DISTANCE; distance++) {
-    const nextX = x + moveDx * distance;
-    const nextY = y + moveDy * distance;
-    if (blocked(nextX, nextY, r, blocks)) continue;
-    player.x = nextX;
-    player.y = nextY;
-  }
-  if (player.x === x && player.y === y) return;
-
-  player.blinkCooldown = BLINK_COOLDOWN;
-  // Blink grants brief protection without cutting existing hit invincibility short.
-  player.invincible = Math.max(player.invincible, BLINK_INVINCIBILITY_SECONDS);
-  player.blinkEffect = { x, y, endX: player.x, endY: player.y, facing: moveFacing, remaining: BLINK_EFFECT_SECONDS };
-}
-
 export function updatePlayer(player, input, blocks, dt) {
-  player.blinkCooldown = Math.max(0, (player.blinkCooldown ?? 0) - dt);
-  const shiftPressed = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
-  // Holding Shift across frames (including during cooldown) counts as one press.
-  const blinkRequested = shiftPressed && !player.shiftHeld;
-  player.shiftHeld = shiftPressed;
-  if (player.blinkEffect) {
-    player.blinkEffect.remaining -= dt;
-    if (player.blinkEffect.remaining <= 0) player.blinkEffect = null;
-  }
   player.attackTime = Math.max(0, (player.attackTime ?? 0) - dt);
   player.hitTime = Math.max(0, (player.hitTime ?? 0) - dt);
 
@@ -98,10 +65,6 @@ export function updatePlayer(player, input, blocks, dt) {
     } else {
       player.facing = dy < 0 ? DIRECTION.up : DIRECTION.down;
     }
-    // Remember movement separately because a stationary shot can turn the sprite.
-    player.moveFacing = player.facing;
-    player.moveDx = dx;
-    player.moveDy = dy;
     player.walkTime += dt;
   } else {
     player.walkTime = 0;
@@ -113,10 +76,9 @@ export function updatePlayer(player, input, blocks, dt) {
   // Walls and blocks: push the player out after moving.
   // resolveCircle also clamps to the play area, so the old local clamp is gone.
   resolveCircle(player, blocks || []);
+
+  // Count down invincibility
   player.invincible = Math.max(0, player.invincible - dt);
-  if (player.blinkUnlocked && blinkRequested && player.blinkCooldown === 0) {
-    tryBlink(player, blocks || []);
-  }
   // Fire
   player.cooldown -= dt;
   if (input.firing && player.cooldown <= 0) {
@@ -155,41 +117,15 @@ export function updatePlayer(player, input, blocks, dt) {
 }
 
 export function drawPlayer(ctx, player, seconds = 0) {
-  const playerReady = playerSprite?.complete && playerSprite.naturalWidth > 0;
-  if (player.blinkEffect && playerReady) {
-    const { x, y, endX, endY, facing, remaining } = player.blinkEffect;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    for (const progress of [0, 1 / 3, 2 / 3]) {
-      ctx.globalAlpha = (0.25 + progress * 0.35) * remaining / BLINK_EFFECT_SECONDS;
-      const ghostX = x + (endX - x) * progress;
-      const ghostY = y + (endY - y) * progress;
-      ctx.drawImage(playerSprite, facing * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE,
-        ghostX - DRAW_SIZE / 2, ghostY + player.r - DRAW_SIZE, DRAW_SIZE, DRAW_SIZE);
-    }
-    ctx.restore();
-  }
-
-  if (player.blinkCooldown > 0) {
-    const width = 30;
-    const x = player.x - width / 2;
-    const y = player.y + player.r - DRAW_SIZE - 3;
-    ctx.save();
-    ctx.fillStyle = '#253243';
-    ctx.fillRect(x, y, width, 4);
-    ctx.fillStyle = '#b7f5ff';
-    ctx.fillRect(x, y, width * (1 - player.blinkCooldown / BLINK_COOLDOWN), 4);
-    ctx.restore();
-  }
-
   const combatReady = combatSprite?.complete && combatSprite.naturalWidth > 0;
   const showingHit = combatReady && player.hitTime > 0;
-  if (!showingHit && !player.blinkEffect && player.invincible > 0 && Math.floor(seconds * 10) % 2 === 0) {
+  if (!showingHit && player.invincible > 0 && Math.floor(seconds * 10) % 2 === 0) {
     return;
   }
 
   ctx.save();
 
+  const playerReady = playerSprite?.complete && playerSprite.naturalWidth > 0;
   const showingCombat = combatReady && (showingHit || player.attackTime > 0);
   if (showingCombat || playerReady) {
     ctx.translate(player.x - DRAW_SIZE / 2, player.y + player.r - DRAW_SIZE);
