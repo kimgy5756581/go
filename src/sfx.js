@@ -80,6 +80,9 @@ const RECIPES = {
   bossHit() {
     tone({ type: 'sawtooth', from: 160, to: 110, seconds: 0.06, gain: 0.5 });
   },
+  bossBlocked() {
+    tone({ type: 'square', from: 190, to: 150, seconds: 0.05, gain: 0.35 });
+  },
   bossDie() {
     tone({ type: 'sawtooth', from: 420, to: 40, seconds: 0.7, gain: 0.9 });
     noise({ seconds: 0.5, gain: 0.5, lowpass: 700 });
