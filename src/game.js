@@ -132,6 +132,7 @@ export class Game {
   startEnding() {
     this.state = 'ending';
     this.endingT = 0;
+    playMusic('ending'); // credits music replaces the room BGM
   }
 
   // input is the object main.js fills: { keys, aim, firing } (#5)
