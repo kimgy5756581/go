@@ -104,7 +104,10 @@ export class Game {
     this.logsFound.push(log.id);
     playSfx('record'); // record opens -> chime
     // Reading the first record grants Blink for the rest of this run.
-    if (log.id === 1) this.player.blinkUnlocked = true;
+    if (log.id === 1) {
+      this.player.blinkUnlocked = true;
+      playSfx('blinkUnlock'); // first record -> Blink unlock jingle
+}
     this.openLog = log.id;
     this.state = 'log';
   }
@@ -168,7 +171,9 @@ export class Game {
     this.seconds += dt;
 
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
+    const hadBlinkEffect = !!this.player.blinkEffect;
     const shot = updatePlayer(this.player, input, this.blocks, dt);
+    if (!hadBlinkEffect && this.player.blinkEffect) playSfx('blink'); // Blink dash -> whoosh
     if (shot) { this.bullets.push(shot); playSfx('shoot'); }
 
     // 2. Bullets move; drop the ones that expire or leave the screen.
