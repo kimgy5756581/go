@@ -12,6 +12,7 @@ import { BOSS_DEATH_SECONDS, createRoomBoss, createRoomEnemy, damageRoomBoss, pl
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
+import { FINAL_LETTER_ID } from './story.js';
 
 export const WIDTH = 960;
 export const HEIGHT = 540;
@@ -112,19 +113,27 @@ export class Game {
     return log;
   }
 
+  // Closing a record (#8). In the winter boss room the record is the ending
+  // trigger (#56): closing the winter letter opens Teacher Maven's final
+  // letter, and closing that starts the white fade into the credits.
   closeLog() {
     if (this.state !== 'log') return;
     const layout = ROOM_LAYOUTS[this.roomIndex];
-    const wasFinal = this.roomIndex === LAST_ROOM_INDEX && layout.log && this.openLog === layout.log.id;
-    this.openLog = null;
-    if (wasFinal) {
-      // The winter record is the ending trigger (#56): closing the final
-      // letter starts the white fade into the credits.
-      this.state = 'ending';
-      this.endingT = 0;
-    } else {
-      this.state = 'playing';
+    const wasWinter = this.roomIndex === LAST_ROOM_INDEX && layout.log && this.openLog === layout.log.id;
+    if (wasWinter) {
+      this.openLog = FINAL_LETTER_ID; // stays in 'log'; not counted in logsFound
+      return;
     }
+    const wasFinalLetter = this.openLog === FINAL_LETTER_ID;
+    this.openLog = null;
+    if (wasFinalLetter) this.startEnding();
+    else this.state = 'playing';
+  }
+
+  // The ending sequence (#56): fade to white, then the credits, then victory.
+  startEnding() {
+    this.state = 'ending';
+    this.endingT = 0;
   }
 
   // input is the object main.js fills: { keys, aim, firing } (#5)
@@ -254,8 +263,8 @@ export class Game {
     }
 
     // The last room has no instant victory: defeating the winter boss
-    // ignites the final record, and reading it starts the ending
-    // sequence (#56, see closeLog).
+    // ignites the final record; reading it and the final letter starts
+    // the ending sequence (#56, see closeLog).
     // The exit opens after the encounter is cleared AND the room's
     // record has been read; an unread record keeps it shut.
     if (this.cleared) {
@@ -267,8 +276,7 @@ export class Game {
         }
         this.exitHint = false;
         if (this.roomIndex === LAST_ROOM_INDEX) {
-          this.state = 'ending';
-          this.endingT = 0;
+          this.startEnding();
           return;
         }
         this.loadRoom(this.roomIndex + 1);

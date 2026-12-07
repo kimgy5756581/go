@@ -4,6 +4,7 @@ import { Game } from '../src/game.js';
 import { blocked } from '../src/logic.js';
 import { makeProjectile } from '../src/projectile.js';
 import { ROOM_LAYOUTS } from '../src/rooms.js';
+import { FINAL_LETTER_ID } from '../src/story.js';
 
 // Same shape main.js fills (#5). The aim points straight right of the start position.
 function makeInput(overrides = {}) {
@@ -302,6 +303,7 @@ for (const room of [1, 3, 5, 7]) {
       game.player.y = log.y;
       game.interact();
       assert.equal(game.state, 'log');
+      game.closeLog(); // winter letter -> final letter (#56)
       game.closeLog();
       assert.equal(game.state, 'ending');
       game.update(10, makeInput());
@@ -343,10 +345,52 @@ test('the winter boss defeat ignites the final record, and reading it wins the r
   game.player.y = log.y;
   game.interact();
   assert.equal(game.state, 'log');
+  game.closeLog(); // winter letter -> final letter (#56)
   game.closeLog();
   assert.equal(game.state, 'ending');
   game.update(10, makeInput());
   assert.equal(game.state, 'victory');
+});
+
+test('closing the winter letter opens the final letter, and closing that starts the ending', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7);
+  game.boss.hp = 0;
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact(); // E opens the winter letter
+  assert.equal(game.openLog, log.id);
+  const foundBefore = [...game.logsFound];
+
+  game.interact(); // E closes it, and the final letter opens in its place
+  assert.equal(game.state, 'log');
+  assert.equal(game.openLog, FINAL_LETTER_ID);
+  assert.deepEqual(game.logsFound, foundBefore); // the final letter is not a room record
+
+  game.update(1, makeInput());
+  assert.equal(game.state, 'log'); // the room stays paused while it is open
+
+  game.interact(); // E closes the final letter
+  assert.equal(game.openLog, null);
+  assert.equal(game.state, 'ending');
+  assert.equal(game.endingT, 0);
+});
+
+test('records in other rooms never lead to the final letter', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[0].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  game.closeLog();
+  assert.equal(game.openLog, null);
+  assert.equal(game.state, 'playing');
 });
 
 test('the exit stays shut while the room record is unread', () => {
@@ -403,6 +447,7 @@ test('holding R through the ending neither skips the credits nor restarts', () =
   assert.equal(game.state, 'log');
   const heldR = makeInput({ keys: new Set(['KeyR']) });
   game.update(0.016, heldR); // R already down before the ending starts
+  game.closeLog(); // winter letter -> final letter (#56)
   game.closeLog();
   assert.equal(game.state, 'ending');
   game.update(0.016, heldR);
@@ -431,6 +476,7 @@ test('R skips the ending fade to the credits end', () => {
   game.player.x = log.x;
   game.player.y = log.y;
   game.interact();
+  game.closeLog(); // winter letter -> final letter (#56)
   game.closeLog();
   assert.equal(game.state, 'ending');
   game.update(0.016, makeInput({ keys: new Set(['KeyR']) }));
