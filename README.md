@@ -56,9 +56,7 @@ winter boss to set the seasons right.
 ## Known limitations
 
 - Record progress is not saved between page loads; each run starts fresh.
-- The ending sequence (winter record activation, final story scene, credits)
-  is in progress in issue #56; the run currently ends when the winter boss
-  is defeated.
+- The ending sequence is complete: defeating the winter boss ignites the final record, and reading it and Teacher Maven's final letter plays the white fade, credits, and victory.
 
 ## Team
 
