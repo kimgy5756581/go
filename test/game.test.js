@@ -566,3 +566,26 @@ test('a new run starts with no records found', () => {
 
   assert.deepEqual(game.logsFound, []);
 });
+
+test('Blink is locked until Sua reads the first record', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  const shift = makeInput({ keys: new Set(['ShiftLeft']) });
+  const { x, y } = game.player;
+
+  assert.equal(game.player.blinkUnlocked, false);
+  game.update(1 / 60, shift);
+  assert.deepEqual([game.player.x, game.player.y], [x, y]);
+
+  standOnFirstRecord(game);
+  assert.equal(game.player.blinkUnlocked, false);
+  game.interact();
+  assert.equal(game.openLog, 1);
+  assert.equal(game.player.blinkUnlocked, true);
+
+  game.closeLog();
+  game.update(1 / 60, makeInput());
+  game.update(1 / 60, shift);
+  assert.equal(game.player.blinkCooldown, 3);
+  assert.ok(game.player.blinkEffect);
+});
