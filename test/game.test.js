@@ -83,6 +83,7 @@ test('the boss death motion plays before the winter victory lands', () => {
   game.player.y = log.y;
   game.interact();
   assert.equal(game.state, 'log');
+  game.closeLog(); // winter letter -> final letter (#56)
   game.closeLog();
   assert.equal(game.state, 'ending');
   game.update(10, makeInput());
