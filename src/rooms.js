@@ -64,8 +64,11 @@ export const ROOM_LAYOUTS = [
     // 보스 출현 자리(740, 270) 주변은 비워 둔다. 쓰러진 나무가 결투장을 세로로 가르는 엄폐물이다.
     // 막히는 건 밑둥과 누운 줄기뿐이고, 꽃잎 더미는 밟고 지나갈 수 있다.
     blocks: [
-      [463, 150, 34, 180, 'fallen'], // 위로 쓰러진 벚꽃나무 줄기
+            [463, 150, 34, 180, 'fallen'], // 위로 쓰러진 벚꽃나무 줄기
       [448, 330, 64, 54, 'stump'], // 나무 밑둥(나이테가 보이는 단면)
+      [140, 100, 280, 32, 'stream'], // 나무 왼쪽 위 개울(탄환 통과, 이동 차단)
+      [200, 196, 160, 148, 'stream'], // 격자 C3·D3·C4·D4 개울
+      [140, 408, 280, 32, 'stream'], // 나무 왼쪽 아래 개울
     ],
   },
   {
@@ -380,21 +383,22 @@ function drawBush(ctx, bx, by, bw, bh, rand) {
 // 개울: 블록 안에서 구불구불 흐르는 물길. 모래 둑 + 돌 + 물결.
 function drawStream(ctx, bx, by, bw, bh, rand) {
   const midY = by + bh / 2;
+  const half = Math.max(18, bh / 2 - 6); // tall blocks fill with water so shape matches blocked range
   for (let gy = by; gy < by + bh; gy += CELL) {
     for (let gx = bx; gx < bx + bw; gx += CELL) {
       const cy = gy + CELL / 2;
       const centerY = midY + 10 * Math.sin((gx - bx) / 55);
       const d = Math.abs(cy - centerY);
       const r = rand();
-      if (d <= 18) {
+      if (d <= half) {
         let c = '#5fa8bd';
-        if (d > 13) c = '#4a90a8';
-        else if (r < 0.05) c = '#ffffff';
+        if (d > half - 5) c = '#4a90a8';
+        else if (r < 0.05) c = '#a8d8e8';
         else if (Math.floor(gy / CELL) % 6 === 2 && r < 0.5) c = '#8fd0e0';
         else if (r < 0.12) c = '#8fd0e0';
         ctx.fillStyle = c;
         ctx.fillRect(gx, gy, CELL, CELL);
-      } else if (d <= 22) {
+      } else if (d <= half + 4) {
         let c = '#e8d8a8';
         if (r < 0.15) c = '#9aa0a6';
         else if (r < 0.25) c = '#57a773';
