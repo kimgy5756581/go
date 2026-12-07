@@ -195,8 +195,9 @@ export class Game {
         }
       }
       if (bullet.life > 0 && this.boss && this.boss.hp > 0 && playerShotHitsBoss(bullet, this.boss)) {
+        const bossHpBefore = this.boss.hp;
         this.enemies.push(...damageRoomBoss(this.boss, bullet.damage, this.player, this.blocks, this.roomIndex));
-        playSfx(this.boss.hp <= 0 ? 'bossDie' : 'bossHit');
+        playSfx(this.boss.hp <= 0 ? 'bossDie' : this.boss.hp < bossHpBefore ? 'bossHit' : 'bossBlocked');
         bullet.life = 0;
         if (this.boss.hp <= 0) this.score += SCORE_BOSS;
       }
