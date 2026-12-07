@@ -1,10 +1,11 @@
 // Draw order only (common rules section 3, Member 4).
 // Each owner draws their own things; render.js only sets the order.
-import { WIDTH, HEIGHT } from './game.js';
+import { ENDING_FADE_SECONDS, WIDTH, HEIGHT } from './game.js';
 import { drawRoom, drawItemLabels, itemLabelColor } from './rooms.js';
 import { ITEMS } from './items.js';
 import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
 import { drawPlayer } from './player.js';
+import { CREDITS } from './story.js';
 
 // Bullet looks (#42). Only the drawing gets bigger: the hitbox is bullet.r,
 // set in projectile.js (Member 1), and stays the same.
@@ -66,14 +67,56 @@ export function drawGame(ctx, game) {
     }
   }
 
-  // 6. Message (game over / victory / room cleared).
-  if (game.message) {
+  // Exit gate hint: the way on stays shut until the record is read.
+  if (game.exitHint) {
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#182733';
+    ctx.fillStyle = '#ffd76a';
+    const hint = "Read the teacher's record first — press E by the glowing star";
+    ctx.strokeText(hint, WIDTH / 2, 84);
+    ctx.fillText(hint, WIDTH / 2, 84);
+    ctx.textAlign = 'left';
+  }
+
+  // 6. Message (game over / victory / room cleared). During the ending
+  // the credits carry the words instead.
+  if (game.message && game.endingT === null) {
     ctx.fillStyle = '#ffffff';
     ctx.font = '20px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(game.message, WIDTH / 2, HEIGHT / 2);
     ctx.textAlign = 'left';
   }
+
+  // 7. Ending (#56): fade to white, then the credits.
+  if (game.endingT !== null) drawEnding(ctx, game);
+}
+
+const CREDITS_FADE_SECONDS = 1.5; // credits fade in after the white fade
+
+// The white fade and the credits. The words come from story.js (#56);
+// this function only places them.
+export function drawEnding(ctx, game) {
+  const fade = Math.min(1, game.endingT / ENDING_FADE_SECONDS);
+  ctx.fillStyle = `rgba(255, 255, 255, ${fade})`;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  const creditsAlpha = Math.min(1, Math.max(0, (game.endingT - ENDING_FADE_SECONDS) / CREDITS_FADE_SECONDS));
+  if (creditsAlpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = creditsAlpha;
+  ctx.fillStyle = '#203038';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText(CREDITS.title, WIDTH / 2, 150);
+  ctx.font = '16px sans-serif';
+  ctx.fillText(CREDITS.subtitle, WIDTH / 2, 185);
+  CREDITS.lines.forEach((line, i) => ctx.fillText(line, WIDTH / 2, 240 + i * 26));
+  if (game.state === 'victory') {
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(CREDITS.restart, WIDTH / 2, 240 + CREDITS.lines.length * 26 + 16);
+  }
+  ctx.restore();
 }
 
 // One bullet: a soft glow, a tail behind it, a bright core with a darker edge.
