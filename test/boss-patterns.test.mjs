@@ -10,7 +10,7 @@ for (const [season, names, counts] of [
   ['spring', ['Blossom Ring', 'Petal Fan', 'Thorn Cross', 'Seed Rain', 'Blossom Quake'], [[8], [5], [4, 4], [11], null]],
   ['summer', ['Water Fan', 'Lily Cannon', 'Twin Ripples', 'Rising Current', 'Monsoon'], [[3], [1, 1, 1], [10, 10], [6], null]],
   ['autumn', ['Antler Charge', 'Acorn Scatter', 'Leaf Squall', 'Bramble Pincer'], [[], [7], [5, 5], [6, 6]]],
-  ['winter', ['Frozen Crown', 'Icicle Rain', 'Shattering Star', 'Whiteout', 'Frost Breath'], [[12], [13, 13], [12, 12], [6, 6, 6], null]],
+  ['winter', ['Frozen Crown', 'Icicle Rain', 'Shattering Star', 'Whiteout', 'Frost Nova'], [[12], [13, 13], [12, 12], [6, 6, 6], null]],
 ]) {
   test(`${season}: all attacks wind up, start in order, and repeat`, () => {
     const boss = createRoomBoss(season);

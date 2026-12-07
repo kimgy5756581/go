@@ -1,6 +1,6 @@
 import { blocked, PLAY_AREA } from './logic.js';
 import { makeProjectile } from './projectile.js';
-import { drawBossAreaCue, earthquakeArea, frostBreathArea, monsoonArea } from './boss-area-attacks.js';
+import { AREA_WARNING_SECONDS, drawBossAreaCue, earthquakeArea, frostNovaArea, monsoonArea } from './boss-area-attacks.js';
 
 const TAU = Math.PI * 2;
 const EDGE_INSET = 10;
@@ -68,7 +68,7 @@ const PATTERNS = {
       waves: (b, _p, a) => [ring(b, a, 4, 220, 14), ring(b, a + Math.PI / 4, 4, 205, 14)] },
     { name: 'Seed Rain', warning: 0.8, recovery: 1.2,
       waves: (_b, p) => [lanes(p, 'vertical', false, 13, 158, 11)] },
-    { name: 'Blossom Quake', warning: 2, active: 0.45, recovery: 1.1, damage: 24,
+    { name: 'Blossom Quake', warning: AREA_WARNING_SECONDS, active: 0.45, recovery: 1.1, damage: 24,
       area: (_b, player) => earthquakeArea(player) },
   ],
   summer: [
@@ -80,7 +80,7 @@ const PATTERNS = {
       waves: (b, _p, a) => [ring(b, a, 10, 172, 14), ring(b, a + Math.PI / 10, 10, 190, 14)] },
     { name: 'Rising Current', warning: 0.78, recovery: 1.3,
       waves: (b, p) => [lanes(p, 'horizontal', p.x > b.x, 9, 220, 16)] },
-    { name: 'Monsoon', warning: 1.7, active: 1.2, recovery: 1.15, damage: 20,
+    { name: 'Monsoon', warning: AREA_WARNING_SECONDS, active: 1.2, recovery: 1.15, damage: 20,
       area: (_b, _p, random) => monsoonArea(random) },
   ],
   autumn: [
@@ -106,8 +106,8 @@ const PATTERNS = {
           fan(b, a + arm * TAU / 4 + wave * Math.PI / 4, 3, 0.14, 280, 20)).flat()) },
     { name: 'Whiteout', warning: 0.82, recovery: 1.44, gap: 0.32,
       waves: (_b, p) => [false, true, false].map(reverse => lanes(p, 'horizontal', reverse, 10, 255, 20, 70)) },
-    { name: 'Frost Breath', warning: 1.05, active: 0.9, recovery: 1.35, damage: 26,
-      area: frostBreathArea },
+    { name: 'Frost Nova', warning: AREA_WARNING_SECONDS, active: 0.9, recovery: 1.35, damage: 26,
+      area: frostNovaArea },
   ],
 };
 
