@@ -35,6 +35,7 @@ export const TRACK_NOTES = {
 let enabled = true; // 기본값 ON — M 키로 끈다
 let current = null; // 지금 재생 중인 Audio
 let currentId = null;
+let requestedId = null; // last track game.js asked for, even while muted
 
 function hasAudio() {
   return typeof Audio !== 'undefined';
@@ -43,8 +44,13 @@ function hasAudio() {
 // musicId 곡을 재생한다. 같은 곡이 이미 돌고 있으면 아무것도 안 한다.
 // game.js가 방이 바뀔 때 부르는 유일한 연결점이다.
 export function playMusic(musicId) {
+  requestedId = musicId;
   if (!enabled || !hasAudio()) return;
-  if (musicId === currentId && current) return;
+  if (musicId === currentId && current) {
+    // Retry playback that autoplay policy blocked earlier (e.g. after the Start click).
+    if (current.paused) current.play().catch(() => {});
+    return;
+  }
   stopMusic();
   const src = TRACKS[musicId];
   if (!src) {
@@ -77,6 +83,7 @@ export function stopMusic() {
 export function setMusicEnabled(on) {
   enabled = Boolean(on);
   if (!enabled) stopMusic();
+  else if (requestedId) playMusic(requestedId); // resume the track that was current, incl. the ending theme
 }
 
 export function isMusicEnabled() {
