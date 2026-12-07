@@ -8,7 +8,7 @@
 import { createPlayer, SHIELD_RECHARGE_DELAY, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
 import { enemyContact, enemyProjectileHit } from './enemy.js';
-import { createRoomBoss, createRoomEnemy, damageRoomBoss, playerShotHitsBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
+import { BOSS_DEATH_SECONDS, createRoomBoss, createRoomEnemy, damageRoomBoss, playerShotHitsBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
@@ -50,6 +50,7 @@ export class Game {
     this.openLog = null; // id of the record on screen, or null
     this.exitHint = false; // true while the exit is shut by an unread record
     this.endingT = null; // seconds into the ending sequence (#56), or null
+    this.bossDeath = null;
     this.loadRoom(0);
   }
 
@@ -77,6 +78,7 @@ export class Game {
     this.boss = layout.enemyCount === 0 ? createRoomBoss(layout.season) : null;
     this.bullets = [];
     this.cleared = false;
+    this.bossDeath = null;
     this.exitHint = false;
     this.endingT = null;
   }
@@ -173,6 +175,12 @@ export class Game {
     if (this.state !== 'playing') return;
     this.seconds += dt;
 
+    // 0a. Advance the boss death motion clock.
+    if (this.bossDeath) {
+      this.bossDeath.t += dt;
+      if (this.bossDeath.t >= BOSS_DEATH_SECONDS) this.bossDeath = null;
+    }
+
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
     const shot = updatePlayer(this.player, input, this.blocks, dt);
     if (shot) this.bullets.push(shot);
@@ -202,7 +210,12 @@ export class Game {
       if (bullet.life > 0 && this.boss && this.boss.hp > 0 && playerShotHitsBoss(bullet, this.boss)) {
         this.enemies.push(...damageRoomBoss(this.boss, bullet.damage, this.player, this.blocks, this.roomIndex));
         bullet.life = 0;
-        if (this.boss.hp <= 0) this.score += SCORE_BOSS;
+        if (this.boss.hp <= 0) {
+          this.score += SCORE_BOSS;
+          if (!this.bossDeath) {
+            this.bossDeath = { x: this.boss.x, y: this.boss.y, r: this.boss.r, season: this.boss.season, profile: this.boss.profile ?? null, t: 0 };
+          }
+        }
       }
     }
     this.bullets = this.bullets.filter((b) => b.life > 0);

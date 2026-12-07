@@ -236,6 +236,44 @@ export function drawRoomEnemy(ctx, entity, seconds) {
   }
 }
 
+export const BOSS_DEATH_SECONDS = 0.9;
+
+const DEATH_MOTES = {
+  spring: '#ffd7e8',
+  summer: '#ffe9a3',
+  autumn: '#ffb37a',
+  winter: '#cfe9ff',
+};
+
+// The boss death motion: the body sinks, shrinks and fades while season
+// motes drift upward. game.js owns the clock (bossDeath.t).
+export function drawBossDeath(ctx, death) {
+  const p = Math.min(1, death.t / BOSS_DEATH_SECONDS);
+  const fakeBoss = {
+    x: death.x, y: death.y + p * 18, r: death.r, hp: 1, kind: 'boss',
+    profile: death.profile, flash: 0, phase: 'idle', angle: 0,
+  };
+  ctx.save();
+  ctx.translate(death.x, fakeBoss.y);
+  ctx.scale(1 - p * 0.3, 1 - p * 0.3);
+  ctx.translate(-death.x, -fakeBoss.y);
+  ctx.globalAlpha = 1 - p;
+  if (fakeBoss.profile) drawSeasonMonster(ctx, fakeBoss, death.t);
+  else drawBoss(ctx, fakeBoss, death.t);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = DEATH_MOTES[death.season] ?? '#ffffff';
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + death.t * 1.5;
+    const spread = death.r * (0.5 + p * 0.9);
+    const mx = death.x + Math.cos(a) * spread;
+    const my = death.y - p * 40 + Math.sin(a) * spread * 0.6;
+    ctx.beginPath();
+    ctx.arc(mx, my, 2.5 * (1 - p) + 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawRoomBoss(ctx, entity, seconds) {
   if (entity.profile) drawSeasonMonster(ctx, entity, seconds);
   else drawBoss(ctx, entity, seconds);
