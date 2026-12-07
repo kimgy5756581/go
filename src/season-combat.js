@@ -218,8 +218,8 @@ export function updateRoomEnemy(enemy, player, blocks, dt) {
     shoot(enemy, enemy.angle + (i - (p.shots - 1) / 2) * p.spread));
 }
 
-export function updateRoomBoss(boss, player, blocks, dt) {
-  return updateBoss(boss, dt, player, blocks);
+export function updateRoomBoss(boss, player, blocks, dt, random) {
+  return updateBoss(boss, dt, player, blocks, random);
 }
 
 export function drawRoomEnemy(ctx, entity, seconds) {
