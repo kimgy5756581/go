@@ -100,6 +100,7 @@ export class Game {
     const log = this.readableLog();
     if (!log) return;
     this.logsFound.push(log.id);
+    if (this.roomIndex === LAST_ROOM_INDEX) playMusic('ending'); // credits theme starts the moment the last record is opened
     this.openLog = log.id;
     this.state = 'log';
   }
@@ -132,7 +133,6 @@ export class Game {
   startEnding() {
     this.state = 'ending';
     this.endingT = 0;
-    playMusic('ending'); // credits music replaces the room BGM
   }
 
   // input is the object main.js fills: { keys, aim, firing } (#5)
