@@ -49,6 +49,7 @@ window.addEventListener('keydown', (event) => {
 });
 
 window.addEventListener('keydown', (event) => {
+  if (event.repeat) return;
   if (event.code === 'KeyN') { setSfxEnabled(!isSfxEnabled()); return; }
   if (event.code !== 'KeyM') return;
   const on = !isMusicEnabled();
