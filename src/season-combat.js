@@ -224,8 +224,8 @@ export function updateRoomEnemy(enemy, player, blocks, dt) {
   return shots;
 }
 
-export function updateRoomBoss(boss, player, blocks, dt) {
-  return updateBoss(boss, dt, player, blocks);
+export function updateRoomBoss(boss, player, blocks, dt, random) {
+  return updateBoss(boss, dt, player, blocks, random);
 }
 
 export function drawRoomEnemy(ctx, entity, seconds) {
