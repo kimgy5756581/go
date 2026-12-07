@@ -78,5 +78,7 @@ Each PR links its issue, and merges wait for review.
 This project is licensed under the MIT License — see [LICENSE](LICENSE).
 
 Music tracks were generated with Gemini; per-track credits are in
-[assets/music/README.md](assets/music/README.md). Sprites and room art are
+[assets/music/README.md](assets/music/README.md). Sua's sprites
+(`assets/player/sua.png`, `assets/player/sua-combat.png`) are PNG assets;
+other sprites and room art are
 drawn in code as pixel data in this repository.
