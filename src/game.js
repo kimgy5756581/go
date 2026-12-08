@@ -108,6 +108,7 @@ export class Game {
     const log = this.readableLog();
     if (!log) return;
     this.logsFound.push(log.id);
+    if (this.roomIndex === LAST_ROOM_INDEX) playMusic('ending'); // credits theme starts the moment the last record is opened
     // Reading the first record grants Blink for the rest of this run.
     if (log.id === 1) this.player.blinkUnlocked = true;
     if (this.logsFound.length === 2) {
