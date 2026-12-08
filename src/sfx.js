@@ -94,11 +94,11 @@ const RECIPES = {
     tone({ type: 'sine', from: 65, to: 38, seconds: 0.35, gain: 0.95, delay: 0.55 });
     noise({ seconds: 0.14, gain: 0.4, delay: 0.55, lowpass: 300 });
   },
-  // Arcane Beam charge: a rising gather over the 0.3 s charge.
+  // Arcane Beam charge: a rising gather over the 0.65 s charge.
   beamCharge() {
-    tone({ type: 'sine', from: 300, to: 1250, seconds: 0.65, gain: 0.6 });
-    tone({ type: 'triangle', from: 600, to: 2500, seconds: 0.65, gain: 0.18 });
-    noise({ seconds: 0.65, gain: 0.1, lowpass: 6000 });
+    tone({ type: 'sine', from: 300, to: 1250, seconds: 0.65, gain: 0.95 });
+    tone({ type: 'triangle', from: 600, to: 2500, seconds: 0.65, gain: 0.3 });
+    noise({ seconds: 0.65, gain: 0.18, lowpass: 6000 });
   },
   // Arcane Beam ready again after its cooldown.
   beamReady() {
