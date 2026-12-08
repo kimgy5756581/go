@@ -14,7 +14,7 @@ export const STORY_LOGS = [
   ],
   [ // id 3: autumn room
     "Autumn's Letter: The Spring I Held On To",
-    'Dear Sua. In autumn the tree lets its leaves go, or spring cannot sprout. I knew that, yet I could not let our spring go.\n- Teacher Maven',
+    'Dear Sua. In autumn the tree lets its leaves go; if it held on, it could not open the next spring. I knew that, yet I could not let go of my spring with you.\n- Teacher Maven',
   ],
   [ // id 4: winter room
     "Winter's Letter: A Winter of Rest",
@@ -30,12 +30,12 @@ export const FINAL_LETTER = {
   title: 'The Final Letter: Spring Comes Again',
   body: [
     'Dear Sua.',
-    'Reading this, you reached the last winter. I will tell you all.',
-    "When a keeper's last spring ends, she returns to the tree as its first flower. Mine was when you came to me.",
-    "Ending it meant leaving you, so I could not close the door. The seasons tangled, and the sleepless tree's dreams became the sprouts and frost you fought — shadows of my hesitation.",
-    'I left a letter each season, sure you would come. What I could not finish, you could.',
-    'Now the tree sleeps, and I return. Do not grieve: next spring, its first flower is me. Smile for me once.',
-    'Thank you, my proud keeper.',
+    'If you are reading this, you have come all the way to the last winter. It is time I told you everything.',
+    "When a season keeper's last spring ends, she returns to the Tree of Seasons. She becomes its first flower and opens the spring the next keeper will greet. My last spring was the very spring you first came to me.",
+    'When it ended, I would have had to leave you, so I could not close the door. With nowhere to go, the seasons tangled, and the dreams of the sleepless tree became the twisted sprouts and frost droplets that blocked your way. Everything you fought was a shadow of my hesitation.',
+    'I left a letter in every season because I believed you would come. What I could never finish, I knew you could.',
+    'Now the tree sleeps, and I return. I will not see the next spring with my own eyes, but do not be sad. Next spring, the first flower on the tree will be me. Smile for me once, then.',
+    'Thank you for keeping the seasons, my proud season keeper.',
     '- Teacher Maven',
   ].join('\n'),
 };
