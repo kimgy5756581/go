@@ -41,6 +41,7 @@ play the white fade and credits.
 | E | Read a record fragment (stand close to it) |
 | Esc | Close a record |
 | Shift | Blink (after the first record) |
+| Right-click (hold) | Arcane Beam (after the third record) |
 | — | Mana Shield (passive, after the second record) |
 | M | Toggle music (on by default) |
 | R | Restart after game over or victory; skip the ending credits |
