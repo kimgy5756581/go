@@ -1190,9 +1190,10 @@ export function drawRoom(ctx, game = {}, seconds = 0) {
   }
 
   // 스승의 기록 조각: 금빛 반짝이는 별. 아직 읽지 않았을 때만 보인다.
-  // 기록은 방을 비우기 전에는 잠들어 있고, 비우면 점화된다. 마지막 기록(final)은 빛기둥까지 솟는다(#56).
+  // 기록은 방을 비우기 전에는 잠들어 있고, 비우면 점화된다. 보스 죽는 모션 중에는
+  // 아직 읽을 수 없으므로 그 1초 동안도 잠든 모습으로 둔다. 마지막 기록(final)은 빛기둥까지 솟는다(#56).
   if (layout.log && !(game.logsFound || []).includes(layout.log.id)) {
-    const mode = !game.cleared ? 'inactive' : (layout.log.final ? 'activated' : 'normal');
+    const mode = (!game.cleared || game.bossDeath) ? 'inactive' : (layout.log.final ? 'activated' : 'normal');
     drawRecordStar(ctx, layout.log.x, layout.log.y, seconds, mode);
   }
 
