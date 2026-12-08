@@ -15,6 +15,7 @@ import { applyItem } from './items.js';
 import { playMusic } from './music.js';
 import { FINAL_LETTER_ID } from './story.js';
 import { takeBossAreaDamage } from './boss-area-attacks.js';
+import { playSfx, startBeamSfx, stopBeamSfx } from './sfx.js';
 
 export const WIDTH = 960;
 export const HEIGHT = 540;
@@ -66,6 +67,7 @@ export class Game {
     this.player.y = layout.spawn.y;
     this.player.blinkCooldown = 0;
     endBeam(this.player.beam);
+    stopBeamSfx();
     this.player.beam.cooldown = 0;
     if (this.player.shieldUnlocked) {
       this.player.shield = this.player.shieldMax;
@@ -111,9 +113,13 @@ export class Game {
     const log = this.readableLog();
     if (!log) return;
     this.logsFound.push(log.id);
+    playSfx('record'); // record opens -> chime
     if (this.roomIndex === LAST_ROOM_INDEX) playMusic('ending'); // credits theme starts the moment the last record is opened
     // Reading the first record grants Blink for the rest of this run.
-    if (log.id === 1) this.player.blinkUnlocked = true;
+    if (log.id === 1) {
+      this.player.blinkUnlocked = true;
+      playSfx('blinkUnlock'); // first record -> Blink unlock jingle
+    }
     if (this.logsFound.length === 2) {
       this.player.shieldUnlocked = true;
       this.player.shield = this.player.shieldMax;
@@ -152,6 +158,7 @@ export class Game {
   startEnding() {
     this.state = 'ending';
     this.endingT = 0;
+    playSfx('ending'); // ending starts -> chord
   }
 
   // input is the object main.js fills: { keys, aim, firing } (#5)
@@ -188,14 +195,23 @@ export class Game {
     }
 
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
+    const wasCast = Boolean(this.player.beam.cast);
+    const wasFiring = Boolean(this.player.beam.cast?.firing);
+    const wasCooldown = this.player.beam.cooldown;
     const ray = updateBeam(this.player, input, dt);
+    if (!wasCast && this.player.beam.cast) playSfx('beamCharge');
+    if (!wasFiring && ray?.firing) startBeamSfx();
+    if (wasFiring && !ray?.firing) stopBeamSfx();
+    if (wasCooldown > 0 && this.player.beam.cooldown === 0 && !this.player.beam.cast) playSfx('beamReady');
+    const hadBlinkEffect = !!this.player.blinkEffect;
     const shot = updatePlayer(this.player, input, this.blocks, dt, {
       casting: Boolean(ray),
       lockMovement: Boolean(ray?.firing),
     });
     // Resolve walking or Blink first so the beam starts from the new position.
     if (ray) positionBeam(this.player, ray);
-    if (shot) this.bullets.push(shot);
+    if (!hadBlinkEffect && this.player.blinkEffect) playSfx('blink'); // Blink dash -> whoosh
+    if (shot) { this.bullets.push(shot); playSfx('shoot'); }
 
     // 2. Bullets move; drop the ones that expire or leave the screen.
     for (const bullet of this.bullets) updateProjectile(bullet, dt, this.blocks);
@@ -216,11 +232,14 @@ export class Game {
           enemy.flash = 0.15;
           bullet.life = 0;
           if (enemy.hp <= 0) this.score += SCORE_CHASER;
+          playSfx(enemy.hp <= 0 ? 'enemyDie' : 'enemyHit');
           break;
         }
       }
       if (bullet.life > 0 && this.boss && this.boss.hp > 0 && playerShotHitsBoss(bullet, this.boss)) {
+        const bossHpBefore = this.boss.hp;
         this.damageBoss(bullet.damage);
+        playSfx(this.boss.hp <= 0 ? 'bossDie' : this.boss.hp < bossHpBefore ? 'bossHit' : 'bossBlocked');
         bullet.life = 0;
       }
     }
@@ -281,6 +300,7 @@ export class Game {
     if (this.player.hp <= 0) {
       this.player.hp = 0;
       endBeam(this.player.beam);
+      stopBeamSfx();
       this.state = 'over';
       this.over = true;
       this.message = 'Game Over ? press R to restart';
@@ -293,14 +313,16 @@ export class Game {
       if (Math.hypot(item.x - this.player.x, item.y - this.player.y) <= this.player.r + 10) {
         if (applyItem(this.player, item.id)) {
           item.taken = true;
+          playSfx('pickup');
           this.lastPickup = { id: item.id, at: this.seconds };
         }
       }
     }
 
     // 8. Room cleared: no enemies left and the boss (if any) defeated.
-    if (this.enemies.length === 0 && (!this.boss || this.boss.hp <= 0)) {
+    if (!this.cleared && this.enemies.length === 0 && (!this.boss || this.boss.hp <= 0)) {
       this.cleared = true;
+      playSfx('roomClear');
     }
 
     // The last room has no instant victory: defeating the winter boss
@@ -338,12 +360,15 @@ export class Game {
   }
 
   hurtPlayer(damage) {
+    let absorbed = 0;
     if (this.player.shieldUnlocked && damage > 0) {
-      const absorbed = Math.min(this.player.shield, damage);
+      absorbed = Math.min(this.player.shield, damage);
       this.player.shield -= absorbed;
       this.player.shieldDelay = SHIELD_RECHARGE_DELAY;
       damage -= absorbed;
     }
+    if (damage > 0) playSfx('playerHurt');
+    else if (absorbed > 0) playSfx('shieldHit');
     this.player.hp -= damage;
     this.player.invincible = HIT_INVINCIBLE;
   }
