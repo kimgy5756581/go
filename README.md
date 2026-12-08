@@ -43,6 +43,7 @@ play the white fade and credits.
 | Shift | Blink (after the first record) |
 | — | Mana Shield (passive, after the second record) |
 | M | Toggle music (on by default) |
+| N | Toggle sound effects (on by default) |
 | R | Restart after game over or victory; skip the ending credits |
 
 ## What's in the game

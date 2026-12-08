@@ -115,7 +115,7 @@ export class Game {
     if (log.id === 1) {
       this.player.blinkUnlocked = true;
       playSfx('blinkUnlock'); // first record -> Blink unlock jingle
-}
+    }
     if (this.logsFound.length === 2) {
       this.player.shieldUnlocked = true;
       this.player.shield = this.player.shieldMax;
