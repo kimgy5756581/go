@@ -7,6 +7,7 @@ import { createBoss, drawBoss, updateBoss } from './boss.js';
 import { LOADOUTS } from './season-loadouts.js';
 
 const sprites = new Map();
+const deathSprites = new Map();
 const ENEMY_DRAW_SIZE = 44 * ENEMY_DRAW_SCALE;
 const BOSS_DRAW_SIZE = 144 * 2;
 const REINFORCEMENT_SPACING = 66;
@@ -236,7 +237,8 @@ export function drawRoomEnemy(ctx, entity, seconds) {
   }
 }
 
-export const BOSS_DEATH_SECONDS = 0.9;
+export const BOSS_DEATH_SECONDS = 1;
+const DEATH_FRAMES = 3;
 
 const DEATH_MOTES = {
   spring: '#ffd7e8',
@@ -245,12 +247,37 @@ const DEATH_MOTES = {
   winter: '#cfe9ff',
 };
 
-// The boss death motion: the body sinks, shrinks and fades while season
-// motes drift upward. game.js owns the clock (bossDeath.t).
+function bossDeathSprites(season) {
+  if (typeof Image !== 'function') return [];
+  if (!deathSprites.has(season)) {
+    deathSprites.set(season, Array.from({ length: DEATH_FRAMES }, (_, frame) => {
+      const image = new Image();
+      image.src = new URL(`../assets/boss/${season}_boss_death_${frame + 1}.png`, import.meta.url).href;
+      return image;
+    }));
+  }
+  return deathSprites.get(season);
+}
+
 export function drawBossDeath(ctx, death) {
   const p = Math.min(1, death.t / BOSS_DEATH_SECONDS);
+  const frame = Math.min(DEATH_FRAMES - 1, Math.floor(p * DEATH_FRAMES));
+  const sprite = bossDeathSprites(death.season)[frame];
+  ctx.save();
+  if (sprite?.complete && sprite.naturalWidth > 0) {
+    const size = death.season === 'spring' ? death.r * 5 : BOSS_DRAW_SIZE;
+    const scale = size / Math.max(sprite.naturalWidth, sprite.naturalHeight);
+    const width = sprite.naturalWidth * scale;
+    const height = sprite.naturalHeight * scale;
+    ctx.globalAlpha = Math.min(1, (1 - p) * DEATH_FRAMES);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sprite, death.x - width / 2, death.y - height / 2, width, height);
+    ctx.restore();
+    return;
+  }
+
   const fakeBoss = {
-    x: death.x, y: death.y + p * 18, r: death.r, hp: 1, kind: 'boss',
+    x: death.x, y: death.y + p * 18, r: death.r, hp: 1, kind: 'boss', season: death.season,
     profile: death.profile, flash: 0, phase: 'idle', angle: 0,
   };
   ctx.save();
@@ -260,7 +287,8 @@ export function drawBossDeath(ctx, death) {
   ctx.globalAlpha = 1 - p;
   if (fakeBoss.profile) drawSeasonMonster(ctx, fakeBoss, death.t);
   else drawBoss(ctx, fakeBoss, death.t);
-  ctx.globalAlpha = 1;
+  ctx.restore();
+  ctx.globalAlpha = 1 - p;
   ctx.fillStyle = DEATH_MOTES[death.season] ?? '#ffffff';
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2 + death.t * 1.5;
@@ -275,6 +303,7 @@ export function drawBossDeath(ctx, death) {
 }
 
 export function drawRoomBoss(ctx, entity, seconds) {
+  if (entity.hp > 0) bossDeathSprites(entity.season);
   if (entity.profile) drawSeasonMonster(ctx, entity, seconds);
   else drawBoss(ctx, entity, seconds);
   drawBossAttackCue(ctx, entity);

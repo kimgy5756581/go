@@ -59,7 +59,7 @@ test('holding fire while playing adds a bullet', () => {
   assert.equal(game.bullets.length, 1);
 });
 
-test('the boss death motion plays before the winter victory lands', () => {
+test('the winter records wait for the full boss death animation', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(7);
@@ -74,20 +74,24 @@ test('the boss death motion plays before the winter victory lands', () => {
   for (let i = 0; i < 40 && game.boss.hp > 0; i++) game.update(0.016, makeInput());
   assert.equal(game.boss.hp, 0);
   assert.ok(game.bossDeath);
-  assert.equal(game.state, 'playing'); // victory waits for the motion
-  game.update(1, makeInput());
-    assert.equal(game.bossDeath, null);
   assert.equal(game.state, 'playing');
   const log = ROOM_LAYOUTS[7].log;
   game.player.x = log.x;
   game.player.y = log.y;
+  game.update(0.99, makeInput());
+  assert.ok(game.bossDeath);
+  assert.equal(game.readableLog(), null);
+  game.interact();
+  assert.equal(game.state, 'playing');
+  game.update(0.01, makeInput());
+  assert.equal(game.bossDeath, null);
+  assert.equal(game.state, 'playing');
   game.interact();
   assert.equal(game.state, 'log');
   game.closeLog(); // winter letter -> final letter (#56)
   game.closeLog();
   assert.equal(game.state, 'ending');
   game.update(10, makeInput());
-  
   assert.equal(game.state, 'victory');
 });
 
@@ -168,7 +172,7 @@ test('clearing a room and touching the exit moves to the next room', () => {
   assert.equal(game.player.x, 110); // back at the next room's entrance
 });
 
-test('defeating the spring boss opens the exit to the summer mob zone', () => {
+test('the spring boss exit opens after the full death animation', () => {
   const game = new Game(seededRandom());
   game.start();
   game.loadRoom(1);
@@ -182,7 +186,9 @@ test('defeating the spring boss opens the exit to the summer mob zone', () => {
   assert.equal(game.cleared, true);
   game.player.x = 900;
   game.player.y = 270;
-  game.update(0.016, makeInput());
+  game.update(0.5, makeInput());
+  assert.equal(game.roomIndex, 1);
+  game.update(0.5, makeInput());
   assert.equal(game.roomIndex, 2);
   assert.equal(game.enemies.length, 11);
 });
@@ -366,6 +372,7 @@ test('the winter boss defeat ignites the final record, and reading it wins the r
   assert.ok(game.bossDeath);
   assert.equal(game.cleared, true);
   assert.equal(game.state, 'playing'); // no instant victory (#56/#68)
+  game.update(1, makeInput());
   const log = ROOM_LAYOUTS[7].log;
   game.player.x = log.x;
   game.player.y = log.y;

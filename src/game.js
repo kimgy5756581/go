@@ -91,7 +91,7 @@ export class Game {
   // The unread record within READ_DISTANCE of Sua, or null (#8).
   readableLog() {
     if (this.state !== 'playing') return null;
-    if (!this.cleared) return null; // records wake only after the room is cleared
+    if (!this.cleared || this.bossDeath) return null;
     const log = ROOM_LAYOUTS[this.roomIndex].log;
     if (!log || this.logsFound.includes(log.id)) return null;
     const distance = Math.hypot(log.x - this.player.x, log.y - this.player.y);
@@ -282,7 +282,7 @@ export class Game {
     // the ending sequence (#56, see closeLog).
     // The exit opens after the encounter is cleared AND the room's
     // record has been read; an unread record keeps it shut.
-    if (this.cleared) {
+    if (this.cleared && !this.bossDeath) {
       const exit = ROOM_LAYOUTS[this.roomIndex].exit;
       if (exit && touchesExit(this.player, exit)) {
         if (this.unreadRecord()) {
