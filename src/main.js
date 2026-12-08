@@ -15,6 +15,7 @@ const input = {
   keys: new Set(), // KeyboardEvent.code values held right now, e.g. 'KeyW'
   aim: { x: canvas.width / 2, y: canvas.height / 2 },
   firing: false,
+  beamHeld: false,
 };
 
 // Convert screen (CSS) pixels to canvas pixels, in case the canvas is scaled
@@ -25,13 +26,16 @@ function updateAim(event) {
 }
 
 canvas.addEventListener('pointermove', updateAim);
-canvas.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0) return; // left button only
+canvas.addEventListener('mousedown', (event) => {
   updateAim(event);
-  input.firing = true;
+  if (event.button === 0) input.firing = true;
+  if (event.button === 2) input.beamHeld = true;
 });
-// On window, not canvas: releasing outside the canvas must also stop firing
-window.addEventListener('pointerup', () => { input.firing = false; });
+// Release each button independently, including outside the canvas.
+window.addEventListener('mouseup', (event) => {
+  if (event.button === 0) input.firing = false;
+  if (event.button === 2) input.beamHeld = false;
+});
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
 window.addEventListener('keydown', (event) => input.keys.add(event.code));
@@ -55,6 +59,7 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('blur', () => {
   input.keys.clear();
   input.firing = false;
+  input.beamHeld = false;
 });
 
 const game = new Game();

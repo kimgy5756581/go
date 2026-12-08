@@ -5,6 +5,7 @@
 // The winter boss room is the finale (#31); the separate Tree of Seasons
 // encounter (#18 / #29) is outside the eight-room plan.
 // Each room loads its own music track; M toggles music in main.js.
+import { beamDamage, endBeam, positionBeam, touchesBeam, updateBeam } from './arcane-beam.js';
 import { createPlayer, SHIELD_RECHARGE_DELAY, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
 import { enemyContact, enemyProjectileHit } from './enemy.js';
@@ -64,6 +65,7 @@ export class Game {
     this.player.x = layout.spawn.x;
     this.player.y = layout.spawn.y;
     this.player.blinkCooldown = 0;
+    endBeam(this.player.beam);
     if (this.player.shieldUnlocked) {
       this.player.shield = this.player.shieldMax;
       this.player.shieldDelay = 0;
@@ -115,6 +117,7 @@ export class Game {
       this.player.shieldUnlocked = true;
       this.player.shield = this.player.shieldMax;
     }
+    if (log.id === 3) this.player.beam.unlocked = true;
     this.openLog = log.id;
     this.state = 'log';
   }
@@ -183,7 +186,12 @@ export class Game {
     }
 
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
-    const shot = updatePlayer(this.player, input, this.blocks, dt);
+    const ray = updateBeam(this.player, input, dt);
+    const shot = updatePlayer(this.player, input, this.blocks, dt, {
+      casting: Boolean(ray),
+      lockMovement: Boolean(ray?.firing),
+    });
+    if (ray) positionBeam(this.player, ray);
     if (shot) this.bullets.push(shot);
 
     // 2. Bullets move; drop the ones that expire or leave the screen.
@@ -209,17 +217,25 @@ export class Game {
         }
       }
       if (bullet.life > 0 && this.boss && this.boss.hp > 0 && playerShotHitsBoss(bullet, this.boss)) {
-        this.enemies.push(...damageRoomBoss(this.boss, bullet.damage, this.player, this.blocks, this.roomIndex));
+        this.damageBoss(bullet.damage);
         bullet.life = 0;
-        if (this.boss.hp <= 0) {
-          this.score += SCORE_BOSS;
-          if (!this.bossDeath) {
-            this.bossDeath = { x: this.boss.x, y: this.boss.y, r: this.boss.r, season: this.boss.season, profile: this.boss.profile ?? null, t: 0 };
-          }
-        }
       }
     }
     this.bullets = this.bullets.filter((b) => b.life > 0);
+    if (ray?.firing) {
+      for (const enemy of this.enemies) {
+        if (enemy.hp <= 0) continue;
+        const damage = beamDamage(ray, enemy);
+        if (!damage) continue;
+        enemy.hp -= damage;
+        enemy.flash = 0.15;
+        if (enemy.hp <= 0) this.score += SCORE_CHASER;
+      }
+      if (this.boss?.hp > 0) {
+        const damage = beamDamage(ray, this.boss);
+        if (damage) this.damageBoss(damage);
+      }
+    }
     this.enemies = this.enemies.filter((e) => e.hp > 0);
 
     // 5. Update enemies and collect their shots; contact can also hurt the player.
@@ -239,6 +255,10 @@ export class Game {
       }
     }
 
+    if (ray?.firing) {
+      this.bullets = this.bullets.filter((bullet) => !bullet.enemy || !touchesBeam(ray, bullet));
+    }
+
     // 6. Enemy bullets hit the player.
     if (this.player.invincible <= 0) {
       for (const bullet of this.bullets) {
@@ -256,6 +276,7 @@ export class Game {
 
     if (this.player.hp <= 0) {
       this.player.hp = 0;
+      endBeam(this.player.beam);
       this.state = 'over';
       this.over = true;
       this.message = 'Game Over ? press R to restart';
@@ -298,6 +319,16 @@ export class Game {
         this.loadRoom(this.roomIndex + 1);
       } else {
         this.exitHint = false;
+      }
+    }
+  }
+
+  damageBoss(damage) {
+    this.enemies.push(...damageRoomBoss(this.boss, damage, this.player, this.blocks, this.roomIndex));
+    if (this.boss.hp <= 0) {
+      this.score += SCORE_BOSS;
+      if (!this.bossDeath) {
+        this.bossDeath = { x: this.boss.x, y: this.boss.y, r: this.boss.r, season: this.boss.season, profile: this.boss.profile ?? null, t: 0 };
       }
     }
   }
