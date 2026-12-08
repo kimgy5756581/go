@@ -4,6 +4,7 @@ import { ENDING_FADE_SECONDS, WIDTH, HEIGHT } from './game.js';
 import { drawRoom, drawItemLabels, itemLabelColor } from './rooms.js';
 import { ITEMS } from './items.js';
 import { drawRoomEnemy, drawRoomBoss, drawBossDeath } from './season-combat.js';
+import { drawArcaneBeam, drawArcaneBeamBar } from './arcane-beam.js';
 import { drawPlayer } from './player.js';
 import { CREDITS } from './story.js';
 
@@ -37,6 +38,10 @@ export function drawGame(ctx, game) {
 
   // 4. Player (Member 1's drawPlayer; it also blinks while invincible).
   drawPlayer(ctx, game.player, game.seconds);
+  if (game.state === 'playing') {
+    drawArcaneBeam(ctx, game.player, game.seconds);
+    drawArcaneBeamBar(ctx, game.player);
+  }
 
   // 5. Boss health bar, above the play area.
   if (game.boss && game.boss.hp > 0) {

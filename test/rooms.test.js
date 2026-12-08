@@ -225,3 +225,11 @@ test('drawItemLabels: 안 먹은 아이템만 효과 라벨을 그리고, 색은
   assert.ok(!texts.some(([, t]) => t === '+8 damage'), 'taken item label still drawn');
   assert.equal(itemLabelColor('nope'), '#ffffff');
 });
+
+test('기록 별: 보스 죽는 모션 중에는 방을 비웠어도 잠든 모습으로 그려진다', () => {
+  const dying = recordDraw(7, 0, { cleared: true, bossDeath: { timer: 0.5 } });
+  assert.ok(dying.some(([color]) => color === '#7d8794'), 'inactive palette during death motion');
+  assert.ok(!dying.some(([color]) => String(color).startsWith('rgba(255, 236, 170')), 'no light pillar during death motion');
+  const lit = recordDraw(7, 0, { cleared: true });
+  assert.ok(lit.some(([color]) => String(color).startsWith('rgba(255, 236, 170')), 'light pillar after death motion');
+});

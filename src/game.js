@@ -5,6 +5,7 @@
 // The winter boss room is the finale (#31); the separate Tree of Seasons
 // encounter (#18 / #29) is outside the eight-room plan.
 // Each room loads its own music track; M toggles music in main.js.
+import { beamDamage, endBeam, positionBeam, touchesBeam, updateBeam } from './arcane-beam.js';
 import { createPlayer, SHIELD_RECHARGE_DELAY, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
 import { enemyContact, enemyProjectileHit } from './enemy.js';
@@ -14,7 +15,7 @@ import { applyItem } from './items.js';
 import { playMusic } from './music.js';
 import { FINAL_LETTER_ID } from './story.js';
 import { takeBossAreaDamage } from './boss-area-attacks.js';
-import { playSfx } from './sfx.js';
+import { playSfx, startBeamSfx, stopBeamSfx } from './sfx.js';
 
 export const WIDTH = 960;
 export const HEIGHT = 540;
@@ -65,6 +66,9 @@ export class Game {
     this.player.x = layout.spawn.x;
     this.player.y = layout.spawn.y;
     this.player.blinkCooldown = 0;
+    endBeam(this.player.beam);
+    stopBeamSfx();
+    this.player.beam.cooldown = 0;
     if (this.player.shieldUnlocked) {
       this.player.shield = this.player.shieldMax;
       this.player.shieldDelay = 0;
@@ -120,6 +124,8 @@ export class Game {
       this.player.shieldUnlocked = true;
       this.player.shield = this.player.shieldMax;
     }
+    // The third teacher's record grants the final ability for this run.
+    if (log.id === 3) this.player.beam.unlocked = true;
     this.openLog = log.id;
     this.state = 'log';
   }
@@ -189,8 +195,21 @@ export class Game {
     }
 
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
+    const wasCast = Boolean(this.player.beam.cast);
+    const wasFiring = Boolean(this.player.beam.cast?.firing);
+    const wasCooldown = this.player.beam.cooldown;
+    const ray = updateBeam(this.player, input, dt);
+    if (!wasCast && this.player.beam.cast) playSfx('beamCharge');
+    if (!wasFiring && ray?.firing) startBeamSfx();
+    if (wasFiring && !ray?.firing) stopBeamSfx();
+    if (wasCooldown > 0 && this.player.beam.cooldown === 0 && !this.player.beam.cast) playSfx('beamReady');
     const hadBlinkEffect = !!this.player.blinkEffect;
-    const shot = updatePlayer(this.player, input, this.blocks, dt);
+    const shot = updatePlayer(this.player, input, this.blocks, dt, {
+      casting: Boolean(ray),
+      lockMovement: Boolean(ray?.firing),
+    });
+    // Resolve walking or Blink first so the beam starts from the new position.
+    if (ray) positionBeam(this.player, ray);
     if (!hadBlinkEffect && this.player.blinkEffect) playSfx('blink'); // Blink dash -> whoosh
     if (shot) { this.bullets.push(shot); playSfx('shoot'); }
 
@@ -219,18 +238,26 @@ export class Game {
       }
       if (bullet.life > 0 && this.boss && this.boss.hp > 0 && playerShotHitsBoss(bullet, this.boss)) {
         const bossHpBefore = this.boss.hp;
-        this.enemies.push(...damageRoomBoss(this.boss, bullet.damage, this.player, this.blocks, this.roomIndex));
+        this.damageBoss(bullet.damage);
         playSfx(this.boss.hp <= 0 ? 'bossDie' : this.boss.hp < bossHpBefore ? 'bossHit' : 'bossBlocked');
         bullet.life = 0;
-        if (this.boss.hp <= 0) {
-          this.score += SCORE_BOSS;
-          if (!this.bossDeath) {
-            this.bossDeath = { x: this.boss.x, y: this.boss.y, r: this.boss.r, season: this.boss.season, profile: this.boss.profile ?? null, t: 0 };
-          }
-        }
       }
     }
     this.bullets = this.bullets.filter((b) => b.life > 0);
+    if (ray?.firing) {
+      for (const enemy of this.enemies) {
+        if (enemy.hp <= 0) continue;
+        const damage = beamDamage(ray, enemy);
+        if (!damage) continue;
+        enemy.hp -= damage;
+        enemy.flash = 0.15;
+        if (enemy.hp <= 0) this.score += SCORE_CHASER;
+      }
+      if (this.boss?.hp > 0) {
+        const damage = beamDamage(ray, this.boss);
+        if (damage) this.damageBoss(damage);
+      }
+    }
     this.enemies = this.enemies.filter((e) => e.hp > 0);
 
     // 5. Update enemies and collect their shots; contact can also hurt the player.
@@ -250,6 +277,11 @@ export class Game {
       }
     }
 
+    if (ray?.firing) {
+      // Clear hostile shots after enemies fire and before the player takes projectile damage.
+      this.bullets = this.bullets.filter((bullet) => !bullet.enemy || !touchesBeam(ray, bullet));
+    }
+
     // 6. Enemy bullets hit the player.
     if (this.player.invincible <= 0) {
       for (const bullet of this.bullets) {
@@ -267,6 +299,8 @@ export class Game {
 
     if (this.player.hp <= 0) {
       this.player.hp = 0;
+      endBeam(this.player.beam);
+      stopBeamSfx();
       this.state = 'over';
       this.over = true;
       this.message = 'Game Over ? press R to restart';
@@ -311,6 +345,16 @@ export class Game {
         this.loadRoom(this.roomIndex + 1);
       } else {
         this.exitHint = false;
+      }
+    }
+  }
+
+  damageBoss(damage) {
+    this.enemies.push(...damageRoomBoss(this.boss, damage, this.player, this.blocks, this.roomIndex));
+    if (this.boss.hp <= 0) {
+      this.score += SCORE_BOSS;
+      if (!this.bossDeath) {
+        this.bossDeath = { x: this.boss.x, y: this.boss.y, r: this.boss.r, season: this.boss.season, profile: this.boss.profile ?? null, t: 0 };
       }
     }
   }
