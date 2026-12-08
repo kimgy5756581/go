@@ -66,6 +66,7 @@ export class Game {
     this.player.y = layout.spawn.y;
     this.player.blinkCooldown = 0;
     endBeam(this.player.beam);
+    this.player.beam.cooldown = 0;
     if (this.player.shieldUnlocked) {
       this.player.shield = this.player.shieldMax;
       this.player.shieldDelay = 0;

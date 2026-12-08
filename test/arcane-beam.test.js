@@ -36,6 +36,35 @@ test('release cancels charging, but early release during firing starts a five-se
   assert.equal(beamReady(player.beam), true);
 });
 
+test('entering a room ends an active beam and leaves the ability ready', () => {
+  const game = new Game();
+  game.start();
+  const { beam } = game.player;
+  beam.unlocked = true;
+  assert.equal(updateBeam(game.player, input(true), 0.65).firing, true);
+
+  game.loadRoom(1);
+
+  assert.equal(beam.cast, null);
+  assert.equal(beam.cooldown, 0);
+  assert.equal(beam.unlocked, true);
+});
+
+test('entering a room clears an existing beam cooldown without relocking the ability', () => {
+  const game = new Game();
+  game.start();
+  const { beam } = game.player;
+  beam.unlocked = true;
+  updateBeam(game.player, input(true), 0.65);
+  updateBeam(game.player, input(false), 0);
+  assert.equal(beam.cooldown, 5);
+
+  game.loadRoom(1);
+
+  assert.equal(beam.cooldown, 0);
+  assert.equal(beam.unlocked, true);
+});
+
 test('a full beam widens, reaches the room edge, and deals up to 320 damage per target', () => {
   const player = createPlayer();
   player.beam.unlocked = true;
