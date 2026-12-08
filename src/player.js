@@ -24,6 +24,19 @@ const WAND_TIP = [
   { x: 24, y: 40 }, { x: 24, y: 11 }, { x: 8, y: 27 }, { x: 39, y: 27 }
 ];
 
+export function wandTip(player, aim) {
+  const x = aim ? aim.x - player.x : 0;
+  const y = aim ? aim.y - player.y : 0;
+  const facing = aim ? (Math.abs(x) >= Math.abs(y)
+    ? (x < 0 ? DIRECTION.left : DIRECTION.right)
+    : (y < 0 ? DIRECTION.up : DIRECTION.down))
+    : player.attackTime > 0 ? player.attackFacing : player.facing;
+  const tip = WAND_TIP[facing];
+  const tipX = player.x - DRAW_SIZE / 2 + tip.x * SPRITE_SCALE;
+  const tipY = player.y + player.r - DRAW_SIZE + tip.y * SPRITE_SCALE;
+  return { x: tipX, y: tipY, facing, angle: aim ? Math.atan2(aim.y - tipY, aim.x - tipX) : 0 };
+}
+
 const playerSprite = typeof Image === 'undefined' ? null : new Image();
 const combatSprite = typeof Image === 'undefined' ? null : new Image();
 const shieldSprite = typeof Image === 'undefined' ? null : new Image();
@@ -39,6 +52,7 @@ export function createPlayer() {
     damage: 20, fireInterval: 0.3, cooldown: 0, invincible: 0, facing: DIRECTION.down, walkTime: 0,
     attackTime: 0, attackFacing: DIRECTION.down, hitTime: 0, hitFacing: DIRECTION.down,
     lastObservedHp: maxHp, moveFacing: DIRECTION.down, moveDx: 0, moveDy: 1,
+    beam: { unlocked: false, held: false, cooldown: 0, cast: null },
     shieldUnlocked: false, shield: 0, shieldMax: 30, shieldDelay: 0,
     blinkUnlocked: false, blinkCooldown: 0, shiftHeld: false, blinkEffect: null };
 }
@@ -68,7 +82,7 @@ function tryBlink(player, blocks) {
   player.blinkEffect = { x, y, endX: player.x, endY: player.y, facing: moveFacing, remaining: BLINK_EFFECT_SECONDS };
 }
 
-export function updatePlayer(player, input, blocks, dt) {
+export function updatePlayer(player, input, blocks, dt, { casting = false, lockMovement = false } = {}) {
   if (player.shieldUnlocked) {
     const rechargeTime = Math.max(0, dt - player.shieldDelay);
     player.shieldDelay = Math.max(0, player.shieldDelay - dt);
@@ -99,6 +113,8 @@ export function updatePlayer(player, input, blocks, dt) {
   if (input.keys.has('KeyW') || input.keys.has('ArrowUp'))    dy -= 1;
   // Normalize so diagonal speed equals straight speed
 
+  // Firing locks walking input. Blink is handled separately below.
+  if (lockMovement) { dx = 0; dy = 0; }
   const len = Math.hypot(dx, dy);       
   if (len > 0) { dx /= len; dy /= len; } 
 
@@ -129,22 +145,16 @@ export function updatePlayer(player, input, blocks, dt) {
   }
   // Fire
   player.cooldown -= dt;
-  if (input.firing && player.cooldown <= 0) {
+  if (!casting && input.firing && player.cooldown <= 0) {
     player.cooldown = player.fireInterval;
-    const aimX = input.aim.x - player.x;
-    const aimY = input.aim.y - player.y;
-    const facing = Math.abs(aimX) >= Math.abs(aimY)
-      ? (aimX < 0 ? DIRECTION.left : DIRECTION.right)
-      : (aimY < 0 ? DIRECTION.up : DIRECTION.down);
+    const { x, y, facing, angle } = wandTip(player, input.aim);
+    let shotX = x;
+    let shotY = y;
     if (player.hitTime === 0) {
       player.attackTime = ATTACK_POSE_SECONDS;
       player.attackFacing = facing;
-      if (len === 0) player.facing = player.attackFacing;
+      if (len === 0) player.facing = facing;
     }
-    const tip = WAND_TIP[facing];
-    let shotX = player.x - DRAW_SIZE / 2 + tip.x * SPRITE_SCALE;
-    let shotY = player.y + player.r - DRAW_SIZE + tip.y * SPRITE_SCALE;
-    const angle = Math.atan2(input.aim.y - shotY, input.aim.x - shotX);
     // The wand tip can sit inside a wall when Sua hugs an end wall, which
     // would kill the bullet on its first frame even for diagonal shots
     // aimed into the room. Walk the spawn point along the aim direction
@@ -249,7 +259,7 @@ export function drawPlayer(ctx, player, seconds = 0) {
 
   ctx.save();
 
-  const showingCombat = combatReady && (showingHit || player.attackTime > 0);
+  const showingCombat = combatReady && (showingHit || player.attackTime > 0 || player.beam?.cast);
   if (showingCombat || playerReady) {
     ctx.translate(player.x - DRAW_SIZE / 2, player.y + player.r - DRAW_SIZE);
     ctx.scale(SPRITE_SCALE, SPRITE_SCALE);

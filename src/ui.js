@@ -63,6 +63,8 @@ export function createUI(game) {
         let hint = '';
         if (game.openLog === 1 && game.player.blinkUnlocked) {
           hint = '\n\nNew ability unlocked! Press Shift to Blink.';
+        } else if (game.openLog === 3 && game.player.beam.unlocked) {
+          hint = '\n\nNew ability unlocked! Hold right-click to fire Arcane Beam.';
         } else if (game.openLog === game.logsFound[1] && game.player.shieldUnlocked) {
           hint = '\n\nNew ability unlocked! Mana Shield absorbs damage and recharges.';
         }
