@@ -2,39 +2,104 @@
 
 > When someone refused to let spring end, every season lost its way.
 
-A 2D top-down shooter where Sua, the season manager, purifies four broken areas (spring, summer, autumn, winter) and revives the Tree of Seasons, which cannot fall asleep. A fresh implementation using the LAST SIGNAL prototype as a reference.
+A 2D top-down shooter where Sua, the season manager, purifies four broken
+seasons — spring, summer, autumn, winter — and follows the letters her
+teacher left behind. A fresh implementation using the LAST SIGNAL prototype
+as a reference.
 
-## Current status
+It is made for players who enjoy short top-down action games, and for
+classmates and instructors reviewing how the team built a complete game
+through issues, branches, reviews, and tests.
 
-Proposal-stage initial setup. There is no runnable game code yet. The skeleton will be built up week by week.
+## How to run
 
-## How to run (planned)
+Requirements: Node.js 20 or later. There are no dependencies to install.
 
-- Node.js 20 or later
-- Run `node server.js`, then open http://localhost:3000 (after the skeleton is implemented)
+```bash
+npm start        # serves the game at http://localhost:3000
+npm test         # runs the test suite (node --test)
+```
 
-## Controls (planned)
+Open http://localhost:3000 in a browser and click the start button on the
+title screen.
 
-WASD to move, mouse to aim, click to shoot, E to interact, P to pause.
+## How to play
 
-## Roles
+Clear each room and read its record to open the way forward: a room's exit
+stays shut until the record has been read. Every season has a mob room and a
+boss room — eight rooms in total — and the winter boss room is the finale.
+Each season also hides one of the teacher's record fragments: it sits dormant
+until the room is cleared, then ignites. In the finale, defeat the winter
+boss, read the winter letter, and then read Teacher Maven's final letter to
+play the white fade and credits.
+
+| Input | Action |
+| --- | --- |
+| WASD or arrow keys | Move |
+| Mouse | Aim |
+| Hold mouse button | Shoot |
+| E | Read a record fragment (stand close to it) |
+| Esc | Close a record |
+| Shift | Blink (after the first record) |
+| — | Mana Shield (passive, after the second record) |
+| M | Toggle music (on by default) |
+| R | Restart after game over or victory; skip the ending credits |
+
+## What's in the game
+
+- **Rooms** — 8 hand-made rooms, two per season, each with its own layout,
+  obstacles and background music. Room exits are portals that brighten once
+  the room is cleared and its record has been read.
+- **Enemies** — chasers that run Sua down, shooters that fire from range,
+  assassins that pursue faster and dash, and mages that cast from range.
+- **Bosses** — one per season, each with themed attack patterns (lane
+  volleys, charges, radial bursts) and telegraphed attacks.
+- **Items** — repair kit (+40 HP), power cell (+8 damage), rapid core
+  (fire interval ×0.8). Picked-up items show their effect as a label and a
+  short toast.
+- **Records** — four letters from Teacher Maven, one per season. A record
+  wakes up only after its room is cleared. The ending sequence is complete:
+  defeating the winter boss ignites the final record, and reading it and
+  Teacher Maven's final letter plays the white fade, credits, and victory.
+- **Music** — one track per room, generated with Gemini. Music is on by
+  default; press M to turn it off.
+
+## Known limitations
+
+- Record progress is not saved between page loads; each run starts fresh.
+
+## Team
 
 | Member | Responsibility |
 | --- | --- |
-| Member 1 — Player & combat | Movement, aiming, shooting, health, bullet collision |
-| Member 2 — Enemies & boss | Chaser, shooter, boss patterns, attack hit detection |
-| Member 3 — Rooms, items & music | Hand-made maps, spawn positions, items, per-room music |
-| Member 4 — Progression, UI, records & story | State transitions, UI, saves, screen integration, story |
+| Member 1 — [@dwkwak0308-jpg](https://github.com/dwkwak0308-jpg) | Player & combat: movement, aiming, shooting, health, bullet collision |
+| Member 2 — [@harry9716](https://github.com/harry9716) | Enemies & boss: chaser, shooter, boss patterns, attack hit detection |
+| Member 3 — [@kimgy5756581](https://github.com/kimgy5756581) | Rooms, items & music: hand-made maps, spawn positions, items, per-room music |
+| Member 4 — [@calvin2001](https://github.com/calvin2001) | Progression, UI, records & story: state transitions, UI, screen integration, story |
 
-## Collaboration rules
+## Collaboration
 
-Issue → branch → PR → review → merge. The shared rules (file ownership, interface contract) will be added to this repo once the team finalizes them.
+Issue → branch → PR → review → merge. Work is tracked on the
+[project board](https://github.com/users/kimgy5756581/projects/1/views/1).
+Each PR links its issue, and merges wait for review.
 
-## Scope
-
-Core: 5 rooms (4 seasons + boss), 2 enemy types + 1 boss, 3 item types, 3 teacher's records, best-record saving. Out of scope: dash, charging enemies, combo, inventory, online rankings, procedural dungeon generation.
 ## License
 
-This project is licensed under the MIT License — see [LICENSE](LICENSE).
+This project is licensed under the MIT License — see [LICENSE](LICENSE). We
+chose MIT because it is short and permissive: classmates, instructors, and
+other developers may reuse the code and assets with attribution, which fits
+an open-source course project meant to be read, run, and built on.
 
-We chose MIT because this is a student project: anyone may freely use, learn from, and modify the game. If sprites or music are added later, their sources and licenses will be listed here as well.
+Music tracks were generated with Gemini; per-track credits are in
+[assets/music/README.md](assets/music/README.md). Sua's sprite sheets
+(`assets/player/sua.png`, `assets/player/sua-combat.png`) were generated and
+revised by dwkwak0308-jpg with ChatGPT assistance.
+`assets/player/mana-shield.png` was created using OpenAI image generation
+(see [assets/player/README.md](assets/player/README.md)). Enemy and boss
+sprites (`assets/enemy/`, `assets/boss/*_front_idle_*.png`) were prepared by
+harry9716 by cropping transparent sprites from the team's concept sheets.
+Boss area-effect frames (`assets/effects/`) were created by harry9716 with
+OpenAI ImageGen assistance. Boss defeat frames (`assets/boss/*_boss_death_*.png`)
+were generated with OpenAI image generation using the existing boss sprites
+as references (see [assets/boss/README.md](assets/boss/README.md)). Room art
+and item sprites are drawn in code as pixel data in this repository.
