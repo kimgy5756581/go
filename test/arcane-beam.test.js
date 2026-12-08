@@ -20,7 +20,7 @@ test('the third record unlocks Arcane Beam in Fallen Leaf Forest', () => {
   assert.equal(beamReady(game.player.beam), true);
 });
 
-test('release cancels charging, but early release during firing starts a five-second cooldown', () => {
+test('release cancels charging, but early release during firing starts a ten-second cooldown', () => {
   const player = createPlayer();
   player.beam.unlocked = true;
   assert.equal(updateBeam(player, input(true), 0.15).firing, false);
@@ -28,9 +28,9 @@ test('release cancels charging, but early release during firing starts a five-se
   assert.equal(beamReady(player.beam), true);
   assert.equal(updateBeam(player, input(true), 0.65).firing, true);
   assert.equal(updateBeam(player, input(false), 0), null);
-  assert.equal(player.beam.cooldown, 5);
+  assert.equal(player.beam.cooldown, 10);
   updateBeam(player, input(true), 0);
-  updateBeam(player, input(true), 5);
+  updateBeam(player, input(true), 10);
   assert.equal(updateBeam(player, input(true), 1), null);
   updateBeam(player, input(false), 0);
   assert.equal(beamReady(player.beam), true);
@@ -57,7 +57,7 @@ test('entering a room clears an existing beam cooldown without relocking the abi
   beam.unlocked = true;
   updateBeam(game.player, input(true), 0.65);
   updateBeam(game.player, input(false), 0);
-  assert.equal(beam.cooldown, 5);
+  assert.equal(beam.cooldown, 10);
 
   game.loadRoom(1);
 
@@ -82,8 +82,8 @@ test('a full beam widens, reaches the room edge, and deals up to 320 damage per 
     damage += beamDamage(frame, target);
   }
   assert.equal(damage, 320);
-  assert.equal(player.beam.cooldown, 5);
-  assert.equal(updateBeam(player, held, 5), null);
+  assert.equal(player.beam.cooldown, 10);
+  assert.equal(updateBeam(player, held, 10), null);
 });
 
 test('the beam hits through a wall and clears enemy bullets while Sua stays still', () => {

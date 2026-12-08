@@ -3,7 +3,7 @@ import { wandTip } from './player.js';
 
 const CHARGE = 0.65;
 const DURATION = 1.5;
-const COOLDOWN = 5;
+const COOLDOWN = 10;
 const TICK = 0.25;
 const TURN_SPEED = 8 * Math.PI / 180;
 const EXPANSION = 0.22;
