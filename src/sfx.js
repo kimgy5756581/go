@@ -91,6 +91,10 @@ const RECIPES = {
   playerHurt() {
     tone({ type: 'sawtooth', from: 240, to: 90, seconds: 0.16, gain: 0.8 });
   },
+  shieldHit() {
+    tone({ type: 'sine', from: 980, to: 740, seconds: 0.06, gain: 0.5 });
+    noise({ seconds: 0.04, gain: 0.12, lowpass: 3200 });
+  },
   pickup() {
     tone({ type: 'sine', from: 660, seconds: 0.08, gain: 0.7 });
     tone({ type: 'sine', from: 990, seconds: 0.12, gain: 0.7, delay: 0.07 });
