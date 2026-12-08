@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>고장 난 계절</title>
+    <title>Seasons Out of Order</title>
     <style>
         :root {
             --night: #1e1626;
@@ -199,31 +199,31 @@
 
         <div id="hud" hidden>
             <div class="hp">
-                <span>체력</span>
+                <span>HP</span>
                 <div class="hp-track">
                     <div id="hp-fill"></div>
                 </div>
                 <span id="hp-text"></span>
             </div>
             <div class="hud-right">
-                <span>기록 <span id="log-count"></span></span>
-                <span>점수 <span id="score-text"></span></span>
+                <span>Records <span id="log-count"></span></span>
+                <span>Score <span id="score-text"></span></span>
             </div>
         </div>
 
-        <p id="read-hint" hidden>E 키로 스승의 기록 읽기</p>
+        <p id="read-hint" hidden>Press E to read your teacher's record</p>
 
         <div id="log-panel" role="dialog" aria-labelledby="log-title" hidden>
             <h2 id="log-title"></h2>
             <p id="log-body"></p>
-            <p class="log-close">E 또는 Esc로 닫기</p>
+            <p class="log-close">Press E or Esc to close</p>
         </div>
 
         <div id="title-screen">
-            <h1>고장 난 계절</h1>
-            <p>누군가 봄을 끝내지 않자, 모든 계절이 길을 잃었다.</p>
-            <button id="start-button" type="button" autofocus>시작하기</button>
-            <p class="controls">WASD로 움직이고, 마우스로 조준한 채 누르고 있으면 발사해요. M 키로 음악을 켜고 끌 수 있어요.</p>
+            <h1>Seasons Out of Order</h1>
+            <p>When someone refused to end spring, every season lost its way.</p>
+            <button id="start-button" type="button" autofocus>Start</button>
+            <p class="controls">Move with WASD or the arrow keys. Aim with the mouse and hold to fire. Shift blinks after the first record. M toggles music, N toggles sound effects.</p>
         </div>
     </div>
     <script type="module" src="src/main.js"></script>
