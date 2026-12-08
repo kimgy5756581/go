@@ -68,6 +68,7 @@ export class Game {
     this.player.blinkCooldown = 0;
     endBeam(this.player.beam);
     stopBeamSfx();
+    this._beamFiring = false;
     this.player.beam.cooldown = 0;
     if (this.player.shieldUnlocked) {
       this.player.shield = this.player.shieldMax;
@@ -196,12 +197,16 @@ export class Game {
 
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
     const wasCast = Boolean(this.player.beam.cast);
-    const wasFiring = Boolean(this.player.beam.cast?.firing);
     const wasCooldown = this.player.beam.cooldown;
     const ray = updateBeam(this.player, input, dt);
     if (!wasCast && this.player.beam.cast) playSfx('beamCharge');
-    if (!wasFiring && ray?.firing) startBeamSfx();
-    if (wasFiring && !ray?.firing) stopBeamSfx();
+    // cast.firing does not exist; the ray carries the firing flag, and the
+    // cast is already null on the frame after a full-duration beam ends,
+    // so track the previous frame's firing state on the game.
+    const firingNow = Boolean(ray?.firing);
+    if (firingNow && !this._beamFiring) startBeamSfx();
+    if (!firingNow && this._beamFiring) stopBeamSfx();
+    this._beamFiring = firingNow;
     if (wasCooldown > 0 && this.player.beam.cooldown === 0 && !this.player.beam.cast) playSfx('beamReady');
     const hadBlinkEffect = !!this.player.blinkEffect;
     const shot = updatePlayer(this.player, input, this.blocks, dt, {
@@ -301,6 +306,7 @@ export class Game {
       this.player.hp = 0;
       endBeam(this.player.beam);
       stopBeamSfx();
+      this._beamFiring = false;
       this.state = 'over';
       this.over = true;
       this.message = 'Game Over ? press R to restart';
