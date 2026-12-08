@@ -113,6 +113,7 @@ export function updatePlayer(player, input, blocks, dt, { casting = false, lockM
   if (input.keys.has('KeyW') || input.keys.has('ArrowUp'))    dy -= 1;
   // Normalize so diagonal speed equals straight speed
 
+  // Firing locks walking input. Blink is handled separately below.
   if (lockMovement) { dx = 0; dy = 0; }
   const len = Math.hypot(dx, dy);       
   if (len > 0) { dx /= len; dy /= len; } 

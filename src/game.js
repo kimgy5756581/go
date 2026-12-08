@@ -117,6 +117,7 @@ export class Game {
       this.player.shieldUnlocked = true;
       this.player.shield = this.player.shieldMax;
     }
+    // The third teacher's record grants the final ability for this run.
     if (log.id === 3) this.player.beam.unlocked = true;
     this.openLog = log.id;
     this.state = 'log';
@@ -191,6 +192,7 @@ export class Game {
       casting: Boolean(ray),
       lockMovement: Boolean(ray?.firing),
     });
+    // Resolve walking or Blink first so the beam starts from the new position.
     if (ray) positionBeam(this.player, ray);
     if (shot) this.bullets.push(shot);
 
@@ -256,6 +258,7 @@ export class Game {
     }
 
     if (ray?.firing) {
+      // Clear hostile shots after enemies fire and before the player takes projectile damage.
       this.bullets = this.bullets.filter((bullet) => !bullet.enemy || !touchesBeam(ray, bullet));
     }
 

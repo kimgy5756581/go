@@ -17,6 +17,7 @@ export function beamReady(beam) {
 }
 
 export function endBeam(beam) {
+  // Releasing during charge cancels for free. Once firing starts, ending it costs a cooldown.
   if (beam.cast?.elapsed >= CHARGE) beam.cooldown = COOLDOWN;
   beam.cast = null;
 }
@@ -39,6 +40,7 @@ export function updateBeam(player, input, dt) {
   const { angle: aim } = wandTip(player, input.aim);
   const previous = cast.elapsed;
   cast.elapsed = Math.min(CHARGE + DURATION, previous + dt);
+  // Only the firing portion of this frame counts toward damage ticks and turning.
   const activeDt = Math.max(0, cast.elapsed - Math.max(previous, CHARGE));
   if (previous < CHARGE) cast.angle = aim;
   const delta = Math.atan2(Math.sin(aim - cast.angle), Math.cos(aim - cast.angle));
@@ -53,12 +55,14 @@ export function updateBeam(player, input, dt) {
 }
 
 export function positionBeam(player, ray) {
+  // Anchor the ray to the current wand tip so it follows Sua after Blink.
   const target = { x: player.x + Math.cos(ray.angle) * 100, y: player.y + Math.sin(ray.angle) * 100 };
   const tip = wandTip(player, target);
   player.facing = tip.facing;
   player.attackFacing = tip.facing;
   const dx = Math.cos(ray.angle);
   const dy = Math.sin(ray.angle);
+  // Clip at the room boundary. Interior walls and obstacles do not shorten the beam.
   const { x, y, w, h } = PLAY_AREA;
   const length = Math.max(0, Math.min(
     Math.abs(dx) < 1e-9 ? Infinity : ((dx > 0 ? x + w : x) - tip.x) / dx,
@@ -68,6 +72,7 @@ export function positionBeam(player, ray) {
 }
 
 export function touchesBeam(ray, target) {
+  // Find the closest point on the finite beam centerline, then include both radii.
   const x = target.x - ray.x;
   const y = target.y - ray.y;
   const along = Math.max(0, Math.min(ray.length, x * ray.dx + y * ray.dy));
@@ -77,10 +82,12 @@ export function touchesBeam(ray, target) {
 export function beamDamage(ray, target) {
   let hit = ray.hits.get(target);
   if (!touchesBeam(ray, target)) {
+    // Leaving the beam clears partial tick progress, while preserving the per-cast hit history.
     if (hit) hit.time = 0;
     return 0;
   }
   if (!hit) {
+    // Each target takes the opening hit once per cast.
     ray.hits.set(target, { ticks: 0, time: ray.firstFrame ? ray.activeDt : 0 });
     return 80;
   }
@@ -141,6 +148,7 @@ export function drawArcaneBeamBar(ctx, player) {
   const y = Math.max(4, player.y - 82);
   const elapsed = beam.cast?.elapsed;
   const fill = '#e7c9ff';
+  // The bar fills during charge and cooldown, then drains while firing.
   let progress = 1 - beam.cooldown / COOLDOWN;
   if (elapsed !== undefined) {
     progress = elapsed < CHARGE ? elapsed / CHARGE : 1 - (elapsed - CHARGE) / DURATION;
