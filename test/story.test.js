@@ -17,8 +17,8 @@ test('each record has a title and a body short enough for one screen', () => {
 
 test('every record is a letter to Sua signed by Teacher Maven', () => {
   for (const [title, body] of STORY_LOGS) {
-    assert.ok(body.startsWith('수아에게.'), `should start with the greeting: ${title}`);
-    assert.ok(body.endsWith('\n-메이븐 선생님'), `should end with the signature: ${title}`);
+    assert.ok(body.startsWith('Dear Sua.'), `should start with the greeting: ${title}`);
+    assert.ok(body.endsWith('\n- Teacher Maven'), `should end with the signature: ${title}`);
   }
 });
 
@@ -35,8 +35,8 @@ test('storyFor returns null for ids with no record', () => {
 
 test('the final letter is a letter to Sua signed by Teacher Maven', () => {
   assert.ok(FINAL_LETTER.title.trim().length > 0, 'empty title');
-  assert.ok(FINAL_LETTER.body.startsWith('수아에게.'), 'should start with the greeting');
-  assert.ok(FINAL_LETTER.body.endsWith('\n-메이븐 선생님'), 'should end with the signature');
+  assert.ok(FINAL_LETTER.body.startsWith('Dear Sua.'), 'should start with the greeting');
+  assert.ok(FINAL_LETTER.body.endsWith('\n- Teacher Maven'), 'should end with the signature');
   // Fits the wide record panel (index.html #log-panel.long) without scrolling at 960 x 540.
   assert.ok(FINAL_LETTER.body.length <= 600, 'too long for the wide record panel');
 });
