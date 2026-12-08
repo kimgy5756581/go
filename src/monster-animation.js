@@ -1,27 +1,31 @@
 const poseFrames = new WeakMap();
+const POSES = {
+  1: { scaleX: 0.985, scaleY: 0.975 },
+  2: { scaleX: 1, scaleY: 0.99 },
+  castWindup: { scaleX: 0.94, scaleY: 0.91 },
+  castRelease: { scaleX: 0.99, scaleY: 0.99, lift: 0.055 },
+};
 
-export function monsterPose(sprite, kind, frame) {
+export function monsterPose(sprite, frame) {
   if (frame === 0) return sprite;
   let cache = poseFrames.get(sprite);
   if (!cache) poseFrames.set(sprite, cache = new Map());
-  const key = kind + frame;
-  if (!cache.has(key)) {
+  if (!cache.has(frame)) {
     const canvas = document.createElement('canvas');
     const w = canvas.width = sprite.naturalWidth;
     const h = canvas.height = sprite.naturalHeight;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    const scaleX = kind === 'cast' ? (frame === 1 ? 0.94 : 0.99) : (frame === 1 ? 0.985 : 1);
-    const scaleY = kind === 'cast' ? (frame === 1 ? 0.91 : 0.99) : (frame === 1 ? 0.975 : 0.99);
+    const { scaleX, scaleY, lift = 0 } = POSES[frame];
     const x = Math.round((w - w * scaleX) / 2);
-    const lift = kind === 'cast' && frame === 2 ? Math.round(h * 0.055) : 0;
-    ctx.drawImage(sprite, x, Math.round(h * (1 - scaleY)) - lift, Math.round(w * scaleX), Math.round(h * scaleY));
-    cache.set(key, canvas);
+    const y = Math.round(h * (1 - scaleY)) - Math.round(h * lift);
+    ctx.drawImage(sprite, x, y, Math.round(w * scaleX), Math.round(h * scaleY));
+    cache.set(frame, canvas);
   }
-  return cache.get(key);
+  return cache.get(frame);
 }
 
 export function idleBossFrame(seconds) {
-  // Base → settle → breathe → settle, with the roots anchored.
+  // Base ?? settle ?? breathe ?? settle, with the roots anchored.
   return [0, 2, 1, 2][Math.floor(seconds * 3) % 4];
 }
