@@ -9,6 +9,7 @@ let enabled = true;
 
 export function setSfxEnabled(value) {
   enabled = Boolean(value);
+  if (!enabled) stopBeamSfx();
 }
 
 export function isSfxEnabled() {
@@ -83,10 +84,26 @@ const RECIPES = {
   bossBlocked() {
     tone({ type: 'square', from: 190, to: 150, seconds: 0.05, gain: 0.35 });
   },
+  // Boss death, timed to the 0.9 s death motion: a falling roar, then a
+  // low thud as the body lands.
   bossDie() {
-    tone({ type: 'sawtooth', from: 420, to: 40, seconds: 0.7, gain: 0.9 });
-    noise({ seconds: 0.5, gain: 0.5, lowpass: 700 });
+    tone({ type: 'sawtooth', from: 420, to: 40, seconds: 0.9, gain: 0.9 });
+    tone({ type: 'square', from: 210, to: 30, seconds: 0.9, gain: 0.45 });
+    noise({ seconds: 0.85, gain: 0.5, lowpass: 700 });
     tone({ type: 'sine', from: 880, to: 1320, seconds: 0.3, gain: 0.3, delay: 0.15 });
+    tone({ type: 'sine', from: 65, to: 38, seconds: 0.35, gain: 0.95, delay: 0.55 });
+    noise({ seconds: 0.14, gain: 0.4, delay: 0.55, lowpass: 300 });
+  },
+  // Arcane Beam charge: a rising gather over the 0.3 s charge.
+  beamCharge() {
+    tone({ type: 'sine', from: 300, to: 1250, seconds: 0.3, gain: 0.6 });
+    tone({ type: 'triangle', from: 600, to: 2500, seconds: 0.3, gain: 0.18 });
+    noise({ seconds: 0.3, gain: 0.1, lowpass: 6000 });
+  },
+  // Arcane Beam ready again after its cooldown.
+  beamReady() {
+    tone({ type: 'sine', from: 1046, seconds: 0.09, gain: 0.55 });
+    tone({ type: 'sine', from: 1568, seconds: 0.14, gain: 0.55, delay: 0.08 });
   },
   playerHurt() {
     tone({ type: 'sawtooth', from: 240, to: 90, seconds: 0.16, gain: 0.8 });
@@ -129,4 +146,59 @@ export function playSfx(name) {
   unlockSfx();
   const recipe = RECIPES[name];
   if (recipe) recipe();
+}
+
+// Arcane Beam firing loop: a low buzz with a shimmering top, held while
+// the beam fires. start/stop pair; stopping fades out quickly.
+let beamNodes = null;
+
+export function startBeamSfx() {
+  unlockSfx();
+  if (!enabled || !ctx || beamNodes) return;
+  const t0 = ctx.currentTime;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.15);
+  const saw = ctx.createOscillator();
+  saw.type = 'sawtooth';
+  saw.frequency.value = 92;
+  const sq = ctx.createOscillator();
+  sq.type = 'square';
+  sq.frequency.value = 184;
+  const shimmer = ctx.createOscillator();
+  shimmer.type = 'sine';
+  shimmer.frequency.value = 1560;
+  const sg = ctx.createGain();
+  sg.gain.value = 0.15;
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 9;
+  const lg = ctx.createGain();
+  lg.gain.value = 0.12;
+  lfo.connect(lg);
+  lg.connect(g.gain);
+  const lfo2 = ctx.createOscillator();
+  lfo2.frequency.value = 5;
+  const lg2 = ctx.createGain();
+  lg2.gain.value = 120;
+  lfo2.connect(lg2);
+  lg2.connect(shimmer.frequency);
+  saw.connect(g);
+  sq.connect(g);
+  shimmer.connect(sg);
+  sg.connect(g);
+  g.connect(master);
+  const oscs = [saw, sq, shimmer, lfo, lfo2];
+  for (const o of oscs) o.start(t0);
+  beamNodes = { g, oscs };
+}
+
+export function stopBeamSfx() {
+  if (!beamNodes || !ctx) return;
+  const t0 = ctx.currentTime;
+  const { g, oscs } = beamNodes;
+  beamNodes = null;
+  g.gain.cancelScheduledValues(t0);
+  g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
+  for (const o of oscs) o.stop(t0 + 0.15);
 }
