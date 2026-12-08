@@ -91,7 +91,9 @@ export class Game {
   // The unread record within READ_DISTANCE of Sua, or null (#8).
   readableLog() {
     if (this.state !== 'playing') return null;
-    if (!this.cleared) return null; // records wake only after the room is cleared
+    // Records wake only after the room is cleared and, in a boss room, after
+    // the boss death motion has ended (#67), so a letter can't open mid-animation.
+    if (!this.cleared || this.bossDeath) return null;
     const log = ROOM_LAYOUTS[this.roomIndex].log;
     if (!log || this.logsFound.includes(log.id)) return null;
     const distance = Math.hypot(log.x - this.player.x, log.y - this.player.y);

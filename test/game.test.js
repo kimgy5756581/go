@@ -91,6 +91,33 @@ test('the boss death motion plays before the winter victory lands', () => {
   assert.equal(game.state, 'victory');
 });
 
+test('the winter record waits for the boss death motion to end', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7);
+  game.enemies = [];
+  game.boss.hp = 20;
+  game.boss.nextSummon = 2; // both waves already used
+  game.player.x = 480;
+  game.player.y = 270;
+  game.boss.x = 480;
+  game.boss.y = 200;
+  game.update(0.016, makeInput({ firing: true, aim: { x: 480, y: 200 } }));
+  for (let i = 0; i < 40 && game.boss.hp > 0; i++) game.update(0.016, makeInput());
+  assert.ok(game.bossDeath); // the motion is playing
+
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  assert.equal(game.readableLog(), null);
+  game.interact();
+  assert.equal(game.state, 'playing'); // E does nothing during the motion
+
+  game.update(1, makeInput()); // the motion ends
+  assert.equal(game.bossDeath, null);
+  assert.equal(game.readableLog().id, log.id);
+});
+
 test('a diagonal shot from the top wall is not cancelled by the wand-tip spawn', () => {
   const game = new Game(seededRandom());
   game.start();
@@ -366,6 +393,7 @@ test('the winter boss defeat ignites the final record, and reading it wins the r
   assert.ok(game.bossDeath);
   assert.equal(game.cleared, true);
   assert.equal(game.state, 'playing'); // no instant victory (#56/#68)
+  game.update(1, makeInput()); // the record waits for the death motion (#67)
   const log = ROOM_LAYOUTS[7].log;
   game.player.x = log.x;
   game.player.y = log.y;
