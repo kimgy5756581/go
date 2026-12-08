@@ -730,3 +730,26 @@ test('Mana Shield waits four seconds after the latest hit and caps recharge', ()
   game.update(2, makeInput());
   assert.equal(game.player.shield, 30);
 });
+
+test('beam firing flag tracks the ray so the firing loop stops when the beam ends', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  game.player.beam.unlocked = true;
+  const held = makeInput({ beamHeld: true });
+
+  game.update(0.7, held); // past the 0.65 s charge: firing
+  assert.equal(game._beamFiring, true);
+
+  game.update(2, held); // beam runs its full duration and ends
+  assert.equal(game.player.beam.cast, null);
+  game.update(0.016, held); // next frame sees no ray and stops the loop
+  assert.equal(game._beamFiring, false);
+
+  game.player.beam.cooldown = 0;
+  game.update(0.016, makeInput()); // release clears the held edge
+  game.update(0.7, held);
+  assert.equal(game._beamFiring, true);
+  game.update(0.016, makeInput()); // early release ends firing
+  assert.equal(game._beamFiring, false);
+});
