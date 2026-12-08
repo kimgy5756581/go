@@ -3,7 +3,7 @@
 import { ENDING_FADE_SECONDS, WIDTH, HEIGHT } from './game.js';
 import { drawRoom, drawItemLabels, itemLabelColor } from './rooms.js';
 import { ITEMS } from './items.js';
-import { drawRoomEnemy, drawRoomBoss } from './season-combat.js';
+import { drawRoomEnemy, drawRoomBoss, drawBossDeath } from './season-combat.js';
 import { drawPlayer } from './player.js';
 import { CREDITS } from './story.js';
 
@@ -30,6 +30,7 @@ export function drawGame(ctx, game) {
   // 2. Enemies and the boss.
   for (const enemy of game.enemies) drawRoomEnemy(ctx, enemy, game.seconds);
   if (game.boss) drawRoomBoss(ctx, game.boss, game.seconds);
+  if (game.bossDeath) drawBossDeath(ctx, game.bossDeath);
 
   // 3. Bullets: player shots as fireballs, enemy shots as iceballs (#42).
   for (const bullet of game.bullets) drawBullet(ctx, bullet);

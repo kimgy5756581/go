@@ -59,6 +59,38 @@ test('holding fire while playing adds a bullet', () => {
   assert.equal(game.bullets.length, 1);
 });
 
+test('the boss death motion plays before the winter victory lands', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.loadRoom(7);
+  game.enemies = [];
+  game.boss.hp = 20;
+  game.boss.nextSummon = 2; // both waves already used
+  game.player.x = 480;
+  game.player.y = 270;
+  game.boss.x = 480;
+  game.boss.y = 200;
+  game.update(0.016, makeInput({ firing: true, aim: { x: 480, y: 200 } }));
+  for (let i = 0; i < 40 && game.boss.hp > 0; i++) game.update(0.016, makeInput());
+  assert.equal(game.boss.hp, 0);
+  assert.ok(game.bossDeath);
+  assert.equal(game.state, 'playing'); // victory waits for the motion
+  game.update(1, makeInput());
+    assert.equal(game.bossDeath, null);
+  assert.equal(game.state, 'playing');
+  const log = ROOM_LAYOUTS[7].log;
+  game.player.x = log.x;
+  game.player.y = log.y;
+  game.interact();
+  assert.equal(game.state, 'log');
+  game.closeLog(); // winter letter -> final letter (#56)
+  game.closeLog();
+  assert.equal(game.state, 'ending');
+  game.update(10, makeInput());
+  
+  assert.equal(game.state, 'victory');
+});
+
 test('a diagonal shot from the top wall is not cancelled by the wand-tip spawn', () => {
   const game = new Game(seededRandom());
   game.start();
@@ -285,6 +317,9 @@ for (const room of [1, 3, 5, 7]) {
     assert.equal(boss.hp, 0);
     assert.equal(game.enemies.length, 0);
     assert.equal(game.cleared, true);
+    assert.ok(game.bossDeath); // death motion starts on the killing hit
+    game.update(1, makeInput()); // let the death motion finish
+    assert.equal(game.bossDeath, null);
     assert.equal(game.state, 'playing');
     if (room === 7) {
       // The winter boss kill ignites the final record; victory comes
@@ -323,8 +358,12 @@ test('the winter boss defeat ignites the final record, and reading it wins the r
   game.player.y = 270;
   game.update(0, makeInput());
   assert.equal(game.state, 'playing');
-  game.boss.hp = 0;
+  game.boss.hp = 20;
+  game.boss.nextSummon = 2;
+  game.bullets.push(makeProjectile(game.boss.x, game.boss.y, 0, 0, false, 20));
+  game.update(0.016, makeInput());
   game.update(0, makeInput());
+  assert.ok(game.bossDeath);
   assert.equal(game.cleared, true);
   assert.equal(game.state, 'playing'); // no instant victory (#56/#68)
   const log = ROOM_LAYOUTS[7].log;
@@ -613,4 +652,74 @@ test('Blink is locked until Sua reads the first record', () => {
   game.update(1 / 60, shift);
   assert.equal(game.player.blinkCooldown, 3);
   assert.ok(game.player.blinkEffect);
+});
+
+test('room entry resets the Blink cooldown and preserves the unlock', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  standOnFirstRecord(game);
+  game.interact();
+  game.closeLog();
+  game.update(1 / 60, makeInput({ keys: new Set(['ShiftLeft']) }));
+  assert.equal(game.player.blinkCooldown, 3);
+
+  game.loadRoom(1);
+
+  assert.equal(game.player.blinkCooldown, 0);
+  assert.equal(game.player.blinkUnlocked, true);
+});
+
+test('the second record unlocks Mana Shield and room entry refills it', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  standOnFirstRecord(game);
+  game.interact();
+  assert.equal(game.player.shieldUnlocked, false);
+  game.closeLog();
+
+  game.loadRoom(2);
+  game.enemies = [];
+  game.update(0, makeInput());
+  const log = ROOM_LAYOUTS[2].log;
+  Object.assign(game.player, { x: log.x, y: log.y });
+  game.interact();
+  assert.equal(game.player.shieldUnlocked, true);
+  assert.equal(game.player.shield, 30);
+  game.closeLog();
+
+  game.hurtPlayer(10);
+  assert.equal(game.player.shield, 20);
+  assert.equal(game.player.hp, 100);
+  game.hurtPlayer(25);
+  assert.equal(game.player.shield, 0);
+  assert.equal(game.player.hp, 95);
+
+  game.loadRoom(3);
+  assert.equal(game.player.shield, 30);
+  assert.equal(game.player.shieldDelay, 0);
+  assert.equal(game.player.hp, 95);
+
+  game.start();
+  assert.equal(game.player.shieldUnlocked, false);
+  assert.equal(game.player.shield, 0);
+});
+
+test('Mana Shield waits four seconds after the latest hit and caps recharge', () => {
+  const game = new Game(seededRandom());
+  game.start();
+  game.enemies = [];
+  Object.assign(game.player, { shieldUnlocked: true, shield: 30 });
+
+  game.hurtPlayer(20);
+  game.update(2, makeInput());
+  assert.equal(game.player.shield, 10);
+
+  game.hurtPlayer(5);
+  game.update(3, makeInput());
+  assert.equal(game.player.shield, 5);
+  game.update(1.5, makeInput());
+  assert.equal(game.player.shieldDelay, 0);
+  assert.equal(game.player.shield, 11);
+  game.update(2, makeInput());
+  assert.equal(game.player.shield, 30);
 });

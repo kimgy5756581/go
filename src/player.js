@@ -1,6 +1,8 @@
 import { makeProjectile } from './projectile.js';
 import { blocked, resolveCircle } from './logic.js';
 
+export const SHIELD_RECHARGE_DELAY = 4;
+const SHIELD_RECHARGE_RATE = 12;
 const FRAME_SIZE = 48;
 const SPRITE_SCALE = 1.5;
 const DRAW_SIZE = FRAME_SIZE * SPRITE_SCALE;
@@ -24,9 +26,11 @@ const WAND_TIP = [
 
 const playerSprite = typeof Image === 'undefined' ? null : new Image();
 const combatSprite = typeof Image === 'undefined' ? null : new Image();
+const shieldSprite = typeof Image === 'undefined' ? null : new Image();
 
 if (playerSprite) {
   playerSprite.src = new URL('../assets/player/sua.png', import.meta.url).href;
+  shieldSprite.src = new URL('../assets/player/mana-shield.png', import.meta.url).href;
   combatSprite.src = new URL('../assets/player/sua-combat.png', import.meta.url).href;
 }
 export function createPlayer() {
@@ -35,6 +39,7 @@ export function createPlayer() {
     damage: 20, fireInterval: 0.3, cooldown: 0, invincible: 0, facing: DIRECTION.down, walkTime: 0,
     attackTime: 0, attackFacing: DIRECTION.down, hitTime: 0, hitFacing: DIRECTION.down,
     lastObservedHp: maxHp, moveFacing: DIRECTION.down, moveDx: 0, moveDy: 1,
+    shieldUnlocked: false, shield: 0, shieldMax: 30, shieldDelay: 0,
     blinkUnlocked: false, blinkCooldown: 0, shiftHeld: false, blinkEffect: null };
 }
 
@@ -64,6 +69,11 @@ function tryBlink(player, blocks) {
 }
 
 export function updatePlayer(player, input, blocks, dt) {
+  if (player.shieldUnlocked) {
+    const rechargeTime = Math.max(0, dt - player.shieldDelay);
+    player.shieldDelay = Math.max(0, player.shieldDelay - dt);
+    player.shield = Math.min(player.shieldMax, player.shield + rechargeTime * SHIELD_RECHARGE_RATE);
+  }
   player.blinkCooldown = Math.max(0, (player.blinkCooldown ?? 0) - dt);
   const shiftPressed = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
   // Holding Shift across frames (including during cooldown) counts as one press.
@@ -154,6 +164,65 @@ export function updatePlayer(player, input, blocks, dt) {
   return null; // No shot this frame
 }
 
+function drawShield(ctx, player) {
+  if (!player.shieldUnlocked) return;
+
+  ctx.save();
+  if (player.shield > 0) {
+    ctx.globalAlpha = 0.25 + 0.45 * player.shield / player.shieldMax;
+    const centerX = player.x - 4;
+    const centerY = player.y - 23;
+    if (shieldSprite?.complete && shieldSprite.naturalWidth > 0) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(shieldSprite, Math.round(centerX - DRAW_SIZE / 2),
+        Math.round(centerY - DRAW_SIZE / 2), DRAW_SIZE, DRAW_SIZE);
+    } else {
+      ctx.strokeStyle = '#70e8ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 32, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const width = 30;
+  const x = player.x - width / 2;
+  const y = Math.max(12, player.y - 74);
+  const waiting = player.shieldDelay > 0;
+  ctx.fillStyle = '#253243';
+  ctx.fillRect(x, y, width, 4);
+  ctx.fillStyle = waiting ? '#477685' : '#70e8ff';
+  ctx.fillRect(x, y, width * player.shield / player.shieldMax, 4);
+  if (waiting) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x, y - 3, width * (1 - player.shieldDelay / SHIELD_RECHARGE_DELAY), 1);
+  }
+  ctx.fillStyle = '#e4fbff';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(Math.ceil(player.shield)), x + width + 4, y + 2);
+  ctx.restore();
+}
+
+function drawBlinkBar(ctx, player) {
+  if (!player.blinkUnlocked) return;
+
+  const width = 30;
+  const x = player.x - width / 2;
+  const y = Math.max(20, player.y - 66);
+  const ready = 1 - player.blinkCooldown / BLINK_COOLDOWN;
+  ctx.save();
+  ctx.fillStyle = '#c9a227';
+  ctx.fillRect(x, y, width, 4);
+  ctx.fillStyle = '#253243';
+  ctx.fillRect(x + 1, y + 1, width - 2, 2);
+  ctx.fillStyle = '#ffe066';
+  ctx.fillRect(x + 1, y + 1, (width - 2) * ready, 2);
+  ctx.restore();
+}
+
 export function drawPlayer(ctx, player, seconds = 0) {
   const playerReady = playerSprite?.complete && playerSprite.naturalWidth > 0;
   if (player.blinkEffect && playerReady) {
@@ -170,21 +239,11 @@ export function drawPlayer(ctx, player, seconds = 0) {
     ctx.restore();
   }
 
-  if (player.blinkCooldown > 0) {
-    const width = 30;
-    const x = player.x - width / 2;
-    const y = player.y + player.r - DRAW_SIZE - 3;
-    ctx.save();
-    ctx.fillStyle = '#253243';
-    ctx.fillRect(x, y, width, 4);
-    ctx.fillStyle = '#b7f5ff';
-    ctx.fillRect(x, y, width * (1 - player.blinkCooldown / BLINK_COOLDOWN), 4);
-    ctx.restore();
-  }
-
   const combatReady = combatSprite?.complete && combatSprite.naturalWidth > 0;
   const showingHit = combatReady && player.hitTime > 0;
   if (!showingHit && !player.blinkEffect && player.invincible > 0 && Math.floor(seconds * 10) % 2 === 0) {
+    drawShield(ctx, player);
+    drawBlinkBar(ctx, player);
     return;
   }
 
@@ -250,4 +309,6 @@ export function drawPlayer(ctx, player, seconds = 0) {
   }
 
   ctx.restore();
+  drawShield(ctx, player);
+  drawBlinkBar(ctx, player);
 }

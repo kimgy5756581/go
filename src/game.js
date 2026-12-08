@@ -5,10 +5,10 @@
 // The winter boss room is the finale (#31); the separate Tree of Seasons
 // encounter (#18 / #29) is outside the eight-room plan.
 // Each room loads its own music track; M toggles music in main.js.
-import { createPlayer, updatePlayer } from './player.js';
+import { createPlayer, SHIELD_RECHARGE_DELAY, updatePlayer } from './player.js';
 import { updateProjectile } from './projectile.js';
 import { enemyContact, enemyProjectileHit } from './enemy.js';
-import { createRoomBoss, createRoomEnemy, damageRoomBoss, playerShotHitsBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
+import { BOSS_DEATH_SECONDS, createRoomBoss, createRoomEnemy, damageRoomBoss, playerShotHitsBoss, updateRoomBoss, updateRoomEnemy } from './season-combat.js';
 import { ROOM_LAYOUTS, roomBlocks, spawnPosition } from './rooms.js';
 import { applyItem } from './items.js';
 import { playMusic } from './music.js';
@@ -51,11 +51,12 @@ export class Game {
     this.openLog = null; // id of the record on screen, or null
     this.exitHint = false; // true while the exit is shut by an unread record
     this.endingT = null; // seconds into the ending sequence (#56), or null
+    this.bossDeath = null;
     this.loadRoom(0);
   }
 
   // Set up one room: walls, enemies, items, and the boss in its boss room.
-  // The player keeps HP and upgrades across rooms; only the position resets.
+  // The player keeps HP and upgrades across rooms; the Mana Shield refills on entry.
   loadRoom(index) {
     const layout = ROOM_LAYOUTS[index];
     this.roomIndex = index;
@@ -63,6 +64,11 @@ export class Game {
     this.blocks = roomBlocks(index);
     this.player.x = layout.spawn.x;
     this.player.y = layout.spawn.y;
+    this.player.blinkCooldown = 0;
+    if (this.player.shieldUnlocked) {
+      this.player.shield = this.player.shieldMax;
+      this.player.shieldDelay = 0;
+    }
     this.enemies = [];
     for (let i = 0; i < layout.enemyCount; i++) {
       const pos = spawnPosition(this.random, this.player, this.blocks);
@@ -73,6 +79,7 @@ export class Game {
     this.boss = layout.enemyCount === 0 ? createRoomBoss(layout.season) : null;
     this.bullets = [];
     this.cleared = false;
+    this.bossDeath = null;
     this.exitHint = false;
     this.endingT = null;
   }
@@ -108,6 +115,10 @@ export class Game {
       this.player.blinkUnlocked = true;
       playSfx('blinkUnlock'); // first record -> Blink unlock jingle
 }
+    if (this.logsFound.length === 2) {
+      this.player.shieldUnlocked = true;
+      this.player.shield = this.player.shieldMax;
+    }
     this.openLog = log.id;
     this.state = 'log';
   }
@@ -170,6 +181,12 @@ export class Game {
     if (this.state !== 'playing') return;
     this.seconds += dt;
 
+    // 0a. Advance the boss death motion clock.
+    if (this.bossDeath) {
+      this.bossDeath.t += dt;
+      if (this.bossDeath.t >= BOSS_DEATH_SECONDS) this.bossDeath = null;
+    }
+
     // 1. Player move + shoot. updatePlayer returns a new bullet or null.
     const hadBlinkEffect = !!this.player.blinkEffect;
     const shot = updatePlayer(this.player, input, this.blocks, dt);
@@ -204,7 +221,12 @@ export class Game {
         this.enemies.push(...damageRoomBoss(this.boss, bullet.damage, this.player, this.blocks, this.roomIndex));
         playSfx(this.boss.hp <= 0 ? 'bossDie' : this.boss.hp < bossHpBefore ? 'bossHit' : 'bossBlocked');
         bullet.life = 0;
-        if (this.boss.hp <= 0) this.score += SCORE_BOSS;
+        if (this.boss.hp <= 0) {
+          this.score += SCORE_BOSS;
+          if (!this.bossDeath) {
+            this.bossDeath = { x: this.boss.x, y: this.boss.y, r: this.boss.r, season: this.boss.season, profile: this.boss.profile ?? null, t: 0 };
+          }
+        }
       }
     }
     this.bullets = this.bullets.filter((b) => b.life > 0);
@@ -293,7 +315,15 @@ export class Game {
   }
 
   hurtPlayer(damage) {
-    playSfx('playerHurt');
+    let absorbed = 0;
+    if (this.player.shieldUnlocked && damage > 0) {
+      absorbed = Math.min(this.player.shield, damage);
+      this.player.shield -= absorbed;
+      this.player.shieldDelay = SHIELD_RECHARGE_DELAY;
+      damage -= absorbed;
+    }
+    if (damage > 0) playSfx('playerHurt');
+    else if (absorbed > 0) playSfx('shieldHit');
     this.player.hp -= damage;
     this.player.invincible = HIT_INVINCIBLE;
   }
