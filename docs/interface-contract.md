@@ -112,10 +112,14 @@ const input = {
 
 ## 7. Sound
 
-- Music defaults to OFF. `M` toggles it (`setMusicEnabled` in
-  `music.js`). Silence before pressing M is by design, not a bug.
+- Music defaults to ON. `M` toggles it off (`setMusicEnabled` in
+  `music.js`). Browsers block audio before the first click, so the
+  title screen may be silent until the game starts; that is the
+  autoplay policy, not a bug.
 - Sound effects are synthesized in `sfx.js` (no audio files) and
   default to ON; `N` toggles them (PR #70).
-- Each room has one track (`assets/music/<musicId>.mp3`); `game.js`
+- Each room has one track (`assets/music/<musicId>.mp3`), plus the
+  ending credits theme (`assets/music/ending.mp3`, "Where the Map
+  Ends", generated with Gemini); `game.js`
   calls `playMusic(layout.musicId)` when a room loads. A missing file
   only logs a warning; the game never stops for music.
