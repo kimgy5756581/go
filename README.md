@@ -11,6 +11,12 @@ It is made for players who enjoy short top-down action games, and for
 classmates and instructors reviewing how the team built a complete game
 through issues, branches, reviews, and tests.
 
+## Trailer
+
+[![Sua trailer: spring forest, Where the Wild Blooms Grow](assets/trailer/sua-trailer-poster.jpg)](assets/trailer/sua-trailer.mp4)
+
+Sua walks the spring forest to *Where the Wild Blooms Grow*, the spring room track. Click the poster to watch the trailer (26 seconds, sound on).
+
 ## How to run
 
 Requirements: Node.js 20 or later. There are no dependencies to install.
