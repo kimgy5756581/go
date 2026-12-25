@@ -29,6 +29,10 @@ npm test         # runs the test suite (node --test)
 Open http://localhost:3000 in a browser and click the start button on the
 title screen.
 
+On Windows PowerShell, `npm start` can be blocked by the script execution
+policy (`npm.ps1` cannot be loaded). In that case run `npm.cmd start` instead,
+or start the server directly with `node server.js`.
+
 ## How to play
 
 Clear each room and read its record to open the way forward: a room's exit
