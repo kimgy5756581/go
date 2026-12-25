@@ -11,6 +11,7 @@
 
 // 화면 960x540. 플레이 영역(벽 안쪽): x 40~920, y 48~492.
 import { ITEMS } from './items.js';
+import { getLang } from './i18n.js';
 
 export const PLAY_AREA = { x: 40, y: 48, w: 880, h: 444 };
 
@@ -975,9 +976,10 @@ export function drawItemLabels(ctx, items, seconds) {
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(20, 24, 20, 0.85)';
-    ctx.strokeText(def.label, item.x, y);
+    const label = getLang() === 'ko' ? def.labelKo : def.label;
+    ctx.strokeText(label, item.x, y);
     ctx.fillStyle = itemLabelColor(item.id);
-    ctx.fillText(def.label, item.x, y);
+    ctx.fillText(label, item.x, y);
     ctx.textAlign = 'left';
   }
 }

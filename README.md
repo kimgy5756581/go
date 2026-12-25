@@ -1,5 +1,7 @@
 # Seasons Out of Order
 
+[한국어 안내](README.ko.md)
+
 > When someone refused to let spring end, every season lost its way.
 
 A 2D top-down shooter where Sua, the season manager, purifies four broken
@@ -21,21 +23,25 @@ Sua walks the spring forest to *Where the Wild Blooms Grow*, the spring room tra
 
 ## How to run
 
-Requirements: Node.js 20 or later. There are no dependencies to install.
-On Windows, after unzipping you can also just double-click `start-game.bat`:
-it starts the server and opens the game in your browser.
+Pick whichever is easiest — you only need one of the three:
+
+1. **Browser link (no install):** open
+   https://kimgy5756581.github.io/go/ and click **Start**. The opening
+   trailer plays first; the **Skip opening** button jumps straight in.
+2. **Windows double-click:** install Node.js 20 or later from
+   https://nodejs.org, download this repo as a ZIP (green **Code** button →
+   **Download ZIP**), unzip it, and double-click `start-game.bat` in the
+   unzipped folder. It starts the server and opens the game for you.
+3. **Terminal:** in the unzipped folder (the one containing `package.json`),
+   run `npm start`, then open http://localhost:3000. There are no
+   dependencies to install, so `npm install` is not needed.
+   On Windows PowerShell, `npm start` can be blocked by the script
+   execution policy (`npm.ps1` cannot be loaded) — run `npm.cmd start`
+   instead, or start the server directly with `node server.js`.
 
 ```bash
-npm start        # serves the game at http://localhost:3000
 npm test         # runs the test suite (node --test)
 ```
-
-Open http://localhost:3000 in a browser and click the start button on the
-title screen.
-
-On Windows PowerShell, `npm start` can be blocked by the script execution
-policy (`npm.ps1` cannot be loaded). In that case run `npm.cmd start` instead,
-or start the server directly with `node server.js`.
 
 ## How to play
 

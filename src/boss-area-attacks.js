@@ -1,3 +1,4 @@
+import { attackName } from './i18n.js';
 import { PLAY_AREA } from './logic.js';
 
 export const AREA_WARNING_SECONDS = 1;
@@ -106,7 +107,7 @@ export function drawBossAreaCue(ctx, boss) {
   } else {
     const labelX = area.kind === 'frost' ? area.x : area.x + area.w / 2;
     const labelY = area.kind === 'frost' ? area.y - area.ry + 24 : area.y + 24;
-    const text = `${name}  ${Math.max(0, boss.cooldown).toFixed(1)}s`;
+    const text = `${attackName(name)}  ${Math.max(0, boss.cooldown).toFixed(1)}s`;
     ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'center';
     ctx.strokeStyle = '#15212b';

@@ -167,7 +167,8 @@
             line-height: 1.6;
         }
 
-        #start-button {
+        #start-button,
+        #tutorial-start {
             margin-top: 0.5rem;
             padding: 0.7em 2.2em;
             border: 0;
@@ -189,6 +190,90 @@
             font-size: 0.9rem;
             opacity: 0.75;
         }
+
+        .title-buttons {
+            display: flex;
+            gap: 0.7rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .sub-button {
+            padding: 0.55em 1.4em;
+            border: 1px solid rgba(243, 233, 210, 0.55);
+            border-radius: 0.4em;
+            background: transparent;
+            color: var(--cream);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .sub-button:hover {
+            background: rgba(243, 233, 210, 0.14);
+        }
+
+        /* Tutorial panel over the title screen. */
+        #tutorial-panel {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            background: rgba(30, 22, 38, 0.94);
+        }
+
+        .tutorial-card {
+            max-width: 36em;
+            max-height: 100%;
+            overflow-y: auto;
+            text-align: left;
+            line-height: 1.65;
+            word-break: keep-all;
+        }
+
+        .tutorial-card h2 {
+            margin: 0 0 0.5em;
+            color: var(--blossom);
+        }
+
+        .tutorial-card ul {
+            margin: 0.8em 0 1.2em;
+            padding-left: 1.2em;
+        }
+
+        .tutorial-card li {
+            margin: 0.35em 0;
+        }
+
+        /* Opening trailer, full stage, skippable. */
+        #opening-screen {
+            position: absolute;
+            inset: 0;
+            background: #000;
+        }
+
+        #opening-video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        #skip-opening {
+            position: absolute;
+            right: 1rem;
+            bottom: 1rem;
+            padding: 0.55em 1.3em;
+            border: 1px solid rgba(243, 233, 210, 0.6);
+            border-radius: 2em;
+            background: rgba(30, 22, 38, 0.75);
+            color: var(--cream);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
     </style>
 </head>
 
@@ -206,8 +291,8 @@
                 <span id="hp-text"></span>
             </div>
             <div class="hud-right">
-                <span>Records <span id="log-count"></span></span>
-                <span>Score <span id="score-text"></span></span>
+                <span><span id="records-label">Records</span> <span id="log-count"></span></span>
+                <span><span id="score-label">Score</span> <span id="score-text"></span></span>
             </div>
         </div>
 
@@ -216,14 +301,36 @@
         <div id="log-panel" role="dialog" aria-labelledby="log-title" hidden>
             <h2 id="log-title"></h2>
             <p id="log-body"></p>
-            <p class="log-close">Press E or Esc to close</p>
+            <p class="log-close" id="log-close">Press E or Esc to close</p>
         </div>
 
         <div id="title-screen">
             <h1>Seasons Out of Order</h1>
-            <p>When someone refused to end spring, every season lost its way.</p>
+            <p id="tagline">When someone refused to end spring, every season lost its way.</p>
             <button id="start-button" type="button" autofocus>Start</button>
-            <p class="controls">Move with WASD or the arrow keys. Aim with the mouse and hold the mouse button or Z to fire. Shift blinks after the first record. Hold right-click for Arcane Beam after the third record. M toggles music, N toggles sound effects.</p>
+            <div class="title-buttons">
+                <button id="tutorial-button" class="sub-button" type="button">How to play</button>
+                <button id="language-button" class="sub-button" type="button">한국어</button>
+            </div>
+            <p class="controls" id="controls-text">Move with WASD or the arrow keys. Aim with the mouse and hold the mouse button or Z to fire. Shift blinks after the first record. Hold right-click for Arcane Beam after the third record. M toggles music, N toggles sound effects.</p>
+        </div>
+
+        <div id="tutorial-panel" role="dialog" aria-labelledby="tutorial-title" hidden>
+            <div class="tutorial-card">
+                <h2 id="tutorial-title">How to play</h2>
+                <p id="tutorial-goal"></p>
+                <ul id="tutorial-lines"></ul>
+                <div class="title-buttons">
+                    <button id="tutorial-start" type="button">Start game</button>
+                    <button id="tutorial-close" class="sub-button" type="button">Back</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="opening-screen" hidden>
+            <video id="opening-video" src="assets/trailer/sua-trailer.mp4"
+                poster="assets/trailer/sua-trailer-poster.jpg" playsinline preload="auto"></video>
+            <button id="skip-opening" type="button">Skip opening ▸</button>
         </div>
     </div>
     <script type="module" src="src/main.js"></script>

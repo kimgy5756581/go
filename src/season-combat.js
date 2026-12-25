@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { monsterPose, idleBossFrame } from './monster-animation.js';
 import { drawBossAttackCue, drawChargeCue } from './boss-patterns.js';
 import { blocked, PLAY_AREA } from './logic.js';
@@ -322,7 +323,7 @@ export function drawRoomBoss(ctx, entity, seconds) {
   ctx.textAlign = 'center';
   ctx.strokeStyle = '#182733';
   ctx.fillStyle = '#e4f8ff';
-  const label = 'Shielded: defeat the summoned enemies';
+  const label = t('shielded');
   const halfWidth = ctx.measureText(label).width / 2;
   const labelX = Math.max(PLAY_AREA.x + halfWidth, Math.min(entity.x, PLAY_AREA.x + PLAY_AREA.w - halfWidth));
   const labelY = Math.max(PLAY_AREA.y + 18, entity.y - radius - 8);

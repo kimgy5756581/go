@@ -6,7 +6,8 @@ import { ITEMS } from './items.js';
 import { drawRoomEnemy, drawRoomBoss, drawBossDeath } from './season-combat.js';
 import { drawArcaneBeam, drawArcaneBeamBar } from './arcane-beam.js';
 import { drawPlayer } from './player.js';
-import { CREDITS } from './story.js';
+import { creditsFor } from './story.js';
+import { getLang, t, translateMessage } from './i18n.js';
 
 // Bullet looks (#42). Only the drawing gets bigger: the hitbox is bullet.r,
 // set in projectile.js (Member 1), and stays the same.
@@ -59,7 +60,8 @@ export function drawGame(ctx, game) {
     const def = ITEMS.find((it) => it.id === game.lastPickup.id);
     if (def && age < 2.2) {
       const alpha = age < 0.2 ? age / 0.2 : age > 1.8 ? Math.max(0, (2.2 - age) / 0.4) : 1;
-      const text = `${def.name} — ${def.text}`;
+      const ko = getLang() === 'ko';
+      const text = ko ? `${def.nameKo} — ${def.textKo}` : `${def.name} — ${def.text}`;
       ctx.font = 'bold 14px sans-serif';
       const w = (ctx.measureText ? ctx.measureText(text).width : text.length * 7) + 28;
       ctx.globalAlpha = alpha;
@@ -79,7 +81,7 @@ export function drawGame(ctx, game) {
     ctx.textAlign = 'center';
     ctx.strokeStyle = '#182733';
     ctx.fillStyle = '#ffd76a';
-    const hint = "Read the teacher's record first — press E by the glowing star";
+    const hint = t('exitHint');
     ctx.strokeText(hint, WIDTH / 2, 84);
     ctx.fillText(hint, WIDTH / 2, 84);
     ctx.textAlign = 'left';
@@ -91,7 +93,7 @@ export function drawGame(ctx, game) {
     ctx.fillStyle = '#ffffff';
     ctx.font = '20px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(game.message, WIDTH / 2, HEIGHT / 2);
+    ctx.fillText(translateMessage(game.message), WIDTH / 2, HEIGHT / 2);
     ctx.textAlign = 'left';
   }
 
@@ -114,13 +116,14 @@ export function drawEnding(ctx, game) {
   ctx.fillStyle = '#203038';
   ctx.textAlign = 'center';
   ctx.font = 'bold 30px sans-serif';
-  ctx.fillText(CREDITS.title, WIDTH / 2, 150);
+  const credits = creditsFor(getLang());
+  ctx.fillText(credits.title, WIDTH / 2, 150);
   ctx.font = '16px sans-serif';
-  ctx.fillText(CREDITS.subtitle, WIDTH / 2, 185);
-  CREDITS.lines.forEach((line, i) => ctx.fillText(line, WIDTH / 2, 240 + i * 26));
+  ctx.fillText(credits.subtitle, WIDTH / 2, 185);
+  credits.lines.forEach((line, i) => ctx.fillText(line, WIDTH / 2, 240 + i * 26));
   if (game.state === 'victory') {
     ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(CREDITS.restart, WIDTH / 2, 240 + CREDITS.lines.length * 26 + 16);
+    ctx.fillText(credits.restart, WIDTH / 2, 240 + credits.lines.length * 26 + 16);
   }
   ctx.restore();
 }

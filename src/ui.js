@@ -1,6 +1,7 @@
 // Start screen and HUD (Member 4).
 // Reads game data and shows it. It never changes numbers itself (common rules 2.5).
 import { STORY_LOGS, FINAL_LETTER_ID, storyFor } from './story.js';
+import { getLang, toggleLang, t } from './i18n.js';
 
 export function createUI(game) {
   const titleScreen = document.querySelector('#title-screen');
@@ -14,11 +15,74 @@ export function createUI(game) {
   const logPanel = document.querySelector('#log-panel');
   const logTitle = document.querySelector('#log-title');
   const logBody = document.querySelector('#log-body');
+  const tutorialPanel = document.querySelector('#tutorial-panel');
+  const openingScreen = document.querySelector('#opening-screen');
+  const openingVideo = document.querySelector('#opening-video');
 
-  startButton.addEventListener('click', () => game.start());
+  // Paint every fixed label in the current language. Called on load and
+  // whenever the language button is pressed; the open record re-renders
+  // by clearing shown.openLog.
+  function applyLanguage() {
+    document.querySelector('#tagline').textContent = t('tagline');
+    startButton.textContent = t('start');
+    document.querySelector('#tutorial-button').textContent = t('tutorial');
+    document.querySelector('#language-button').textContent = t('languageButton');
+    document.querySelector('#controls-text').textContent = t('controls');
+    document.querySelector('#records-label').textContent = t('records');
+    document.querySelector('#score-label').textContent = t('score');
+    readHint.textContent = t('readHint');
+    document.querySelector('#log-close').textContent = t('logClose');
+    document.querySelector('#tutorial-title').textContent = t('tutorialTitle');
+    document.querySelector('#tutorial-goal').textContent = t('tutorialGoal');
+    const list = document.querySelector('#tutorial-lines');
+    list.replaceChildren(...t('tutorialLines').map((line) => {
+      const li = document.createElement('li');
+      li.textContent = line;
+      return li;
+    }));
+    document.querySelector('#tutorial-start').textContent = t('tutorialStart');
+    document.querySelector('#tutorial-close').textContent = t('tutorialClose');
+    document.querySelector('#skip-opening').textContent = t('skipOpening');
+    shown.openLog = undefined; // re-render an open record in the new language
+  }
+
+  // Opening: the Sua trailer plays once before the first run, with a
+  // skip button. Restarts with R go straight back into the game.
+  let openingShown = false;
+  function beginGame() {
+    tutorialPanel.hidden = true;
+    if (openingShown) { game.start(); return; }
+    openingShown = true;
+    openingScreen.hidden = false;
+    const finish = () => {
+      openingVideo.pause();
+      openingScreen.hidden = true;
+      game.start();
+    };
+    openingVideo.onended = finish;
+    document.querySelector('#skip-opening').onclick = finish;
+    openingVideo.currentTime = 0;
+    const played = openingVideo.play();
+    if (played) played.catch(finish); // autoplay refused: start right away
+  }
+
+  startButton.addEventListener('click', beginGame);
+  document.querySelector('#tutorial-button').addEventListener('click', () => {
+    tutorialPanel.hidden = false;
+  });
+  document.querySelector('#tutorial-close').addEventListener('click', () => {
+    tutorialPanel.hidden = true;
+  });
+  document.querySelector('#tutorial-start').addEventListener('click', beginGame);
+  document.querySelector('#language-button').addEventListener('click', () => {
+    toggleLang();
+    applyLanguage();
+  });
 
   // Last values written to the page, so the DOM is only touched when something changes.
   const shown = { state: null, hp: null, maxHp: null, score: null, found: null, canRead: null, openLog: null };
+
+  applyLanguage();
 
   function update() {
     if (game.state !== shown.state) {
@@ -56,17 +120,17 @@ export function createUI(game) {
     }
 
     if (game.openLog !== shown.openLog) {
-      const story = game.openLog === null ? null : storyFor(game.openLog);
+      const story = game.openLog === null ? null : storyFor(game.openLog, getLang());
       logPanel.hidden = story === null;
       if (story) {
         logTitle.textContent = story.title;
         let hint = '';
         if (game.openLog === 1 && game.player.blinkUnlocked) {
-          hint = '\n\nNew ability unlocked! Press Shift to Blink.';
+          hint = t('blinkUnlocked');
         } else if (game.openLog === 3 && game.player.beam.unlocked) {
-          hint = '\n\nNew ability unlocked! Hold right-click to fire Arcane Beam.';
+          hint = t('beamUnlocked');
         } else if (game.openLog === game.logsFound[1] && game.player.shieldUnlocked) {
-          hint = '\n\nNew ability unlocked! Mana Shield absorbs damage and recharges.';
+          hint = t('shieldUnlocked');
         }
         logBody.textContent = story.body + hint;
       }
