@@ -37,7 +37,7 @@ play the white fade and credits.
 | --- | --- |
 | WASD or arrow keys | Move |
 | Mouse | Aim |
-| Hold mouse button | Shoot |
+| Hold mouse button or Z | Shoot |
 | E | Read a record fragment (stand close to it) |
 | Esc | Close a record |
 | Shift | Blink (after the first record) |

@@ -26,22 +26,37 @@ function updateAim(event) {
   input.aim.y = (event.clientY - rect.top) * (canvas.height / rect.height);
 }
 
+// Holding Z fires too, aimed at the mouse like a left-click.
+// Track the mouse and Z separately so releasing one does not cancel the other.
+let mouseFiring = false;
+let zFiring = false;
+function syncFiring() {
+  input.firing = mouseFiring || zFiring;
+}
+
 canvas.addEventListener('pointermove', updateAim);
 canvas.addEventListener('pointerdown', (event) => {
   unlockSfx();
   updateAim(event);
-  if (event.button === 0) input.firing = true;
+  if (event.button === 0) { mouseFiring = true; syncFiring(); }
   if (event.button === 2) input.beamHeld = true;
 });
 // Release each button independently, including outside the canvas.
 window.addEventListener('mouseup', (event) => {
-  if (event.button === 0) input.firing = false;
+  if (event.button === 0) { mouseFiring = false; syncFiring(); }
   if (event.button === 2) input.beamHeld = false;
 });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
-window.addEventListener('keydown', (event) => { unlockSfx(); input.keys.add(event.code); });
-window.addEventListener('keyup', (event) => input.keys.delete(event.code));
+window.addEventListener('keydown', (event) => {
+  unlockSfx();
+  input.keys.add(event.code);
+  if (event.code === 'KeyZ') { zFiring = true; syncFiring(); }
+});
+window.addEventListener('keyup', (event) => {
+  input.keys.delete(event.code);
+  if (event.code === 'KeyZ') { zFiring = false; syncFiring(); }
+});
 // M: music on/off. Music defaults ON (common rules §7); M turns it off. Turning it on
 // starts the current room's track; game.js switches tracks on room change.
 // E reads a nearby teacher's record or closes it; Esc also closes it (#8).
@@ -62,7 +77,9 @@ window.addEventListener('keydown', (event) => {
 // Alt+Tab while holding a key means keyup never arrives; clear everything
 window.addEventListener('blur', () => {
   input.keys.clear();
-  input.firing = false;
+  mouseFiring = false;
+  zFiring = false;
+  syncFiring();
   input.beamHeld = false;
 });
 
